@@ -76,10 +76,17 @@ numbers must always retain visible user choices.
 
 ## Release state
 
-- GitHub repository creation, final tag, Actions run, and public release asset
-  remain pending at this checkpoint.
-- Before tagging, rebuild `dist/DocxFix-windows-x64.exe` with
-  `./scripts/build_windows.ps1`; the script performs packaged upload → scan →
-  repair → download → ZIP validation and checks the source hash is unchanged.
-- After the release workflow succeeds, verify the public repository, release
-  asset, checksum, description, topics, and private vulnerability reporting.
+- Public repository: <https://github.com/leavemagic-cyber/docxfix>
+- Release: <https://github.com/leavemagic-cyber/docxfix/releases/tag/v0.1.0>
+- Tag `v0.1.0` points to commit `e35c83bc66788142ce78707894ddd85fcf9e430d`.
+- Main CI run `33321713085` and tag CI run `33321757801` passed on Windows and
+  Ubuntu with Python 3.11 and 3.13.
+- Release run `33321757785` rebuilt and smoke-tested the Windows app before
+  publishing `DocxFix-windows-x64.exe` (14,509,585 bytes) and
+  `SHA256SUMS.txt`.
+- Executable SHA-256:
+  `d434e9be2b852c9e63b68fd9e72fbdb9f23858a93c42a6b7f20ebca5b86337f2`.
+  The downloaded checksum text was compared with GitHub's executable asset
+  digest and matched.
+- Repository is public with Issues and Discussions enabled, wiki disabled,
+  relevant topics applied, and private vulnerability reporting enabled.
