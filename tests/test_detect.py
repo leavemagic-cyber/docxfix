@@ -81,6 +81,25 @@ class DetectionTests(unittest.TestCase):
         self.assertEqual([item.level for item in result.candidates], list(range(6)))
         self.assertTrue(all(item.selected_by_default for item in result.candidates))
 
+    def test_english_preset_does_not_steal_a_multilevel_chinese_document(self) -> None:
+        result = detect_candidates(
+            [
+                ParagraphSnapshot("    一、          研究背景"),
+                ParagraphSnapshot("（一）      問題意識"),
+                ParagraphSnapshot("1、 使用空白鍵排版"),
+                ParagraphSnapshot("（1） 換電腦後容易跑掉"),
+                ParagraphSnapshot("甲、 合成補充說明"),
+            ]
+        )
+        self.assertEqual(result.scheme, "tw-common")
+        self.assertEqual([item.level for item in result.candidates], list(range(5)))
+
+    def test_ambiguous_parenthesized_digit_uses_body_language(self) -> None:
+        chinese = detect_candidates([ParagraphSnapshot("（1） 中文項目")])
+        english = detect_candidates([ParagraphSnapshot("(1) English item")])
+        self.assertEqual(chinese.scheme, "tw-common")
+        self.assertEqual(english.scheme, "en-legal")
+
     def test_auto_detects_thesis_and_levels(self) -> None:
         result = detect_candidates(
             [

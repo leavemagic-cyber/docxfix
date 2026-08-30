@@ -59,6 +59,7 @@ _TW_SIGNAL = re.compile(
 )
 _LEADING_LAYOUT_SPACE = re.compile(r"^(?P<prefix>[ \t\u3000]+)(?P<body>\S.*)$")
 _CJK_START = re.compile(r"^[\u3400-\u9fff]")
+_CJK_ANY = re.compile(r"[\u3400-\u9fff]")
 _SENTENCE_END = re.compile(r"[。！？!?；;]$")
 _LEGAL_ARTICLE = re.compile(
     r"^[ \t\u3000]*(?P<prefix>第\s*(?P<number>\d+)(?:-(?P<insert>\d+))?\s*條"
@@ -81,11 +82,30 @@ def choose_scheme(paragraphs: Sequence[ParagraphSnapshot]) -> str:
         return "tw-law"
     if any(re.match(rf"^[ \t\u3000]*[{ZH_FINANCIAL}]+、", item.text) for item in paragraphs):
         return "tw-thesis"
-    if any(_EN_LEGAL_SIGNAL.match(item.text) for item in paragraphs):
-        return "en-legal"
-    if any(_TW_SIGNAL.match(item.text) for item in paragraphs):
+
+    scheme_ids = ("tw-common", "en-legal", "decimal")
+    scores: dict[str, tuple[int, int]] = {}
+    for scheme_id in scheme_ids:
+        levels = [
+            match.level
+            for item in paragraphs
+            if (match := _match_outline(item.text, get_scheme(scheme_id)))
+        ]
+        scores[scheme_id] = (len(set(levels)), len(levels))
+
+    best_score = max(scores.values())
+    if best_score == (0, 0):
+        return "decimal"
+    winners = [scheme_id for scheme_id in scheme_ids if scores[scheme_id] == best_score]
+    if len(winners) == 1:
+        return winners[0]
+
+    contains_cjk = any(_CJK_ANY.search(item.text) for item in paragraphs)
+    if "tw-common" in winners and contains_cjk:
         return "tw-common"
-    return "decimal"
+    if "en-legal" in winners and any(_EN_LEGAL_SIGNAL.match(item.text) for item in paragraphs):
+        return "en-legal"
+    return winners[0]
 
 
 def _legal_articles_are_safe_to_renumber(
