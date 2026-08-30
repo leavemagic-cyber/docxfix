@@ -149,5 +149,7 @@ numbers must always retain visible user choices.
   The public release was downloaded again; its checksum matched, its associated
   DocxFix icon was 32 x 32 px, and the packaged upload -> scan -> repair ->
   DOCX/report download smoke path passed.
+- Windows Authenticode reports the executable as `NotSigned`. Both READMEs warn
+  that the alpha download may therefore show an unknown-publisher prompt.
 - Repository is public with Issues and Discussions enabled, wiki disabled,
   relevant topics applied, and private vulnerability reporting enabled.
