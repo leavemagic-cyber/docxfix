@@ -14,13 +14,27 @@ from docxfix.formatter import (
     format_document,
     scan_document,
 )
-from docxfix.schemes import list_schemes
+from docxfix.schemes import NumberingScheme, get_scheme, list_schemes, load_scheme
 from docxfix.sections import PageNumberOptions, ThesisPageNumberOptions
 from docxfix.tables import TableRepairOptions
 
 
 def _schemes() -> list[str]:
     return ["auto", *(scheme.id for scheme in list_schemes())]
+
+
+def _add_scheme_options(command: argparse.ArgumentParser) -> None:
+    choices = command.add_mutually_exclusive_group()
+    choices.add_argument("--scheme", choices=_schemes(), default="auto")
+    choices.add_argument(
+        "--scheme-file",
+        type=Path,
+        help="Import a validated DocxFix numbering-rule JSON file",
+    )
+
+
+def _scheme_argument(args: argparse.Namespace) -> str | NumberingScheme:
+    return load_scheme(args.scheme_file) if args.scheme_file else args.scheme
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -37,12 +51,12 @@ def _parser() -> argparse.ArgumentParser:
 
     scan = commands.add_parser("scan", help="Inspect a DOCX without changing it")
     scan.add_argument("input", type=Path)
-    scan.add_argument("--scheme", choices=_schemes(), default="auto")
+    _add_scheme_options(scan)
 
     fix = commands.add_parser("fix", help="Write a repaired copy")
     fix.add_argument("input", type=Path)
     fix.add_argument("--output", "-o", type=Path)
-    fix.add_argument("--scheme", choices=_schemes(), default="auto")
+    _add_scheme_options(fix)
     fix.add_argument(
         "--candidate",
         action="append",
@@ -80,6 +94,10 @@ def _parser() -> argparse.ArgumentParser:
         choices=("allow_split", "keep_together", "preserve"),
         default="allow_split",
     )
+
+    schemes = commands.add_parser("schemes", help="List or export numbering-rule packs")
+    schemes.add_argument("--export", choices=[item.id for item in list_schemes()])
+    schemes.add_argument("--output", "-o", type=Path)
     return parser
 
 
@@ -120,7 +138,7 @@ def _format_options(args: argparse.Namespace, parser: argparse.ArgumentParser) -
     )
     candidates = frozenset(args.candidate) if args.candidate is not None else None
     return FormatOptions(
-        scheme=args.scheme,
+        scheme=_scheme_argument(args),
         selected_candidate_ids=candidates,
         toc=toc,
         pagination=pagination,
@@ -140,8 +158,30 @@ def main(argv: list[str] | None = None) -> int:
             open_browser=not getattr(args, "no_browser", False),
         )
         return 0
+    if args.command == "schemes":
+        if args.output is not None and args.export is None:
+            parser.error("--output requires --export")
+        if args.export:
+            payload: object = get_scheme(args.export).to_dict()
+        else:
+            payload = [
+                {
+                    "id": item.id,
+                    "name_zh_tw": item.name_zh_tw,
+                    "name_en": item.name_en,
+                    "preview": item.preview,
+                }
+                for item in list_schemes()
+            ]
+        rendered = json.dumps(payload, ensure_ascii=False, indent=2)
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            with args.output.open("x", encoding="utf-8", newline="\n") as stream:
+                stream.write(f"{rendered}\n")
+        print(rendered)
+        return 0
     if args.command == "scan":
-        result = scan_document(args.input, args.scheme)
+        result = scan_document(args.input, _scheme_argument(args))
     else:
         result = format_document(
             args.input,

@@ -23,7 +23,7 @@ from docxfix.formatter import (
     format_document,
     scan_document,
 )
-from docxfix.schemes import list_schemes
+from docxfix.schemes import NumberingScheme, list_schemes, scheme_from_dict
 from docxfix.sections import PageNumberOptions, ThesisPageNumberOptions
 from docxfix.tables import TableRepairOptions
 
@@ -45,6 +45,7 @@ class SessionDocument:
     original_name: str
     scheme: str
     output: Path | None = None
+    custom_scheme: NumberingScheme | None = None
 
 
 class SessionStore:
@@ -188,6 +189,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self._scan(parse_qs(route.query))
             elif route.path == "/api/rescan":
                 self._rescan(self._read_json())
+            elif route.path == "/api/schemes/validate":
+                self._validate_scheme(self._read_json())
             elif route.path == "/api/fix":
                 self._fix(self._read_json())
             elif route.path == "/api/shutdown":
@@ -205,18 +208,47 @@ class RequestHandler(BaseHTTPRequestHandler):
         self._send_bytes(content, mime)
 
     def _schemes(self) -> None:
-        payload = [
-            {
-                "id": scheme.id,
-                "nameZh": scheme.name_zh_tw,
-                "nameEn": scheme.name_en,
-                "descriptionZh": scheme.description_zh_tw,
-                "descriptionEn": scheme.description_en,
-                "preview": scheme.preview,
-            }
-            for scheme in list_schemes()
-        ]
+        payload = [self._scheme_payload(scheme) for scheme in list_schemes()]
         self._send_json({"schemes": payload})
+
+    @staticmethod
+    def _scheme_payload(scheme: NumberingScheme) -> dict[str, object]:
+        return {
+            "id": scheme.id,
+            "nameZh": scheme.name_zh_tw,
+            "nameEn": scheme.name_en,
+            "descriptionZh": scheme.description_zh_tw,
+            "descriptionEn": scheme.description_en,
+            "preview": scheme.preview,
+            "definition": scheme.to_dict(),
+        }
+
+    def _requested_scheme(
+        self,
+        payload: dict[str, object],
+        document: SessionDocument | None = None,
+    ) -> str | NumberingScheme:
+        raw_definition = payload.get("schemeDefinition")
+        requested_id = str(payload.get("scheme", document.scheme if document else "auto"))
+        if raw_definition is not None:
+            if not isinstance(raw_definition, dict):
+                raise ValueError("schemeDefinition must be an object")
+            scheme = scheme_from_dict(raw_definition)
+            if requested_id not in {"auto", "custom", scheme.id}:
+                raise ValueError("scheme and schemeDefinition do not match")
+            return scheme
+        if document and document.custom_scheme and requested_id == document.custom_scheme.id:
+            return document.custom_scheme
+        allowed = {"auto", *(item.id for item in list_schemes())}
+        if requested_id not in allowed:
+            raise ValueError("Unknown numbering preset")
+        return requested_id
+
+    def _validate_scheme(self, payload: dict[str, object]) -> None:
+        scheme = self._requested_scheme(payload)
+        if not isinstance(scheme, NumberingScheme):
+            raise ValueError("schemeDefinition is required")
+        self._send_json({"scheme": self._scheme_payload(scheme)})
 
     def _scan(self, query: dict[str, list[str]]) -> None:
         filename = query.get("filename", ["document.docx"])[0]
@@ -229,19 +261,17 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def _rescan(self, payload: dict[str, object]) -> None:
         token = str(payload.get("token", ""))
-        scheme = str(payload.get("scheme", "auto"))
-        allowed = {"auto", *(item.id for item in list_schemes())}
-        if scheme not in allowed:
-            raise ValueError("Unknown numbering preset")
         document = self.server.store.get(token)
+        scheme = self._requested_scheme(payload, document)
         report = scan_document(document.source, scheme)
         document.scheme = report.scheme
+        document.custom_scheme = scheme if isinstance(scheme, NumberingScheme) else None
         self._send_json({"token": token, "report": report.to_dict()})
 
     def _fix(self, payload: dict[str, object]) -> None:
         token = str(payload.get("token", ""))
         document = self.server.store.get(token)
-        scheme = str(payload.get("scheme", document.scheme))
+        scheme = self._requested_scheme(payload, document)
         candidate_ids = payload.get("candidateIds")
         if not isinstance(candidate_ids, list) or not all(
             isinstance(item, str) for item in candidate_ids

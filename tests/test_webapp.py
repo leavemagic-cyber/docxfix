@@ -126,6 +126,51 @@ class WebAppTests(unittest.TestCase):
         self.assertEqual(page_type.get(qn("w:fmt")), "lowerRoman")
         self.assertEqual(hashlib.sha256(self.source.read_bytes()).hexdigest(), self.before_hash)
 
+    def test_validates_and_uses_custom_numbering_rule_pack(self) -> None:
+        with urllib.request.urlopen(f"{self.base_url}/api/schemes") as response:
+            schemes = json.loads(response.read())["schemes"]
+        built_in = next(item for item in schemes if item["id"] == "tw-common")
+        custom = built_in["definition"]
+        custom["id"] = "team-outline"
+        validated, _ = self._json_request(
+            "/api/schemes/validate",
+            {"scheme": "custom", "schemeDefinition": custom},
+        )
+        self.assertEqual(validated["scheme"]["id"], "team-outline")
+        self.assertEqual(validated["scheme"]["preview"], built_in["preview"])
+
+        scan_request = urllib.request.Request(
+            f"{self.base_url}/api/scan?filename=sample.docx&scheme=auto",
+            data=self.source.read_bytes(),
+            headers={"Content-Type": "application/octet-stream"},
+            method="POST",
+        )
+        with urllib.request.urlopen(scan_request) as response:
+            token = json.loads(response.read())["token"]
+
+        rescanned, _ = self._json_request(
+            "/api/rescan",
+            {"token": token, "scheme": "custom", "schemeDefinition": custom},
+        )
+        self.assertEqual(rescanned["report"]["scheme"], "team-outline")
+        selected = [
+            item["id"] for item in rescanned["report"]["candidates"] if item["selected_by_default"]
+        ]
+        fixed, _ = self._json_request(
+            "/api/fix",
+            {
+                "token": token,
+                "scheme": "team-outline",
+                "schemeDefinition": custom,
+                "candidateIds": selected,
+                "toc": {"enabled": False},
+                "pagination": {"enabled": False},
+                "tables": {"enabled": False},
+            },
+        )
+        self.assertEqual(fixed["report"]["scheme"], "team-outline")
+        self.assertTrue(fixed["report"]["applied_candidate_ids"])
+
     def test_rejects_non_local_host_header(self) -> None:
         request = urllib.request.Request(
             f"{self.base_url}/api/schemes",
