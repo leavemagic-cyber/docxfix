@@ -31,9 +31,8 @@ of scope for this slice.
   positioning to the local interface.
 - `f5d0f38` adds per-change repair evidence and JSON downloads in both the CLI
   and local interface.
-- The focused and full synthetic test suite currently passes with 24 tests;
-  release-path, browser, package-content, and reviewer-role verification remain
-  open before tagging `v0.2.0`.
+- The initial milestone passed 24 tests; the completed 29-test release-path,
+  browser, package-content, and reviewer-role evidence is recorded below.
 
 ## Objective
 
@@ -90,20 +89,30 @@ numbers must always retain visible user choices.
 
 ## Current verification
 
-- `uv run ruff check .` — PASS.
-- `uv run ruff format --check .` — PASS.
-- `uv run pytest -q` — 18 synthetic behavior tests passed.
-- `node --check src/docxfix/web/app.js` — PASS.
-- `uv build` — source distribution and wheel built; the wheel contains both
-  icon files, all three web assets, and `docxfix/__main__.py`.
-- Browser visual checks covered the default desktop viewport and a 390 px
-  mobile viewport. The loaded settings workspace, custom split-page controls,
-  and primary action had zero horizontal overflow; console errors were empty.
-- The v0.1.0 browser end-to-end baseline covered upload, custom numbering,
-  continuous and split pagination, repair, and download; its automated
-  accessibility scan returned zero violations. The v0.1.1 visual slice reran
-  upload and settings interactions with empty console errors, but did not rerun
-  that full automated accessibility scan.
+- `uv run ruff check .`, `uv run ruff format --check .`, and
+  `node --check src/docxfix/web/app.js` — PASS.
+- `uv run pytest -q` — 29 synthetic behavior tests passed.
+- `uv build` produced `docxfix-0.2.0.tar.gz` and the `0.2.0` wheel; the wheel
+  contains both icon files, all three web assets, and `docxfix/__main__.py`.
+- CLI end-to-end verification exported and reimported `en-legal`, detected all
+  six levels, wrote a repaired DOCX and JSON report, preserved the source hash,
+  reopened the output, and confirmed native `upperRoman`, `upperLetter`,
+  `decimal`, and `lowerLetter` numbering in OOXML.
+- Browser end-to-end verification covered upload, corrected Traditional Chinese
+  auto-detection, rule-pack import, repair, DOCX download, repair-report
+  download, and the English UI. A 390 px viewport had no horizontal overflow;
+  rule cards and report actions remained visible; console errors were empty.
+- Browser counterexamples confirmed that reimporting a built-in ID creates only
+  one explicit custom card, and that its custom name cannot leak into a later
+  document's automatic built-in detection. The in-app browser did not expose a
+  download event for the client-side Blob rule export; the button produced no
+  console error, while CLI rule export and browser rule import were directly
+  verified.
+- Reviewer-role counterexamples rejected wrong schemas, more than nine levels,
+  unknown formats, invalid regular expressions, and `%10` placeholders. An
+  existing CLI report target now fails before creating a partial DOCX.
+- One final reviewer-role round returned zero behavioral defects after the
+  repairs above.
 - A custom split-page run produced OOXML page settings
   `[(None, None), ('upperRoman', '2'), ('decimal', '7')]`.
 - Microsoft Word 16 exported the synthetic repaired fixture to a seven-page
@@ -113,12 +122,14 @@ numbers must always retain visible user choices.
 - Microsoft Word 16 separately rendered the corrected official-document preset;
   visual inspection confirmed `一、 → (一) → １、 → (１)` and showed that an
   unrelated `甲、` marker remained untouched.
-- The packaged Windows app passed upload → scan → continuous lower-Roman page
-  numbering from 3 → table repair → download → ZIP validation. The smoke test
-  also verified the exact public-document preset and unchanged source hash.
-- The packaged executable exposed the new icon through its Windows PE resource;
-  extraction returned the expected 32 px DocxFix icon, and the source ICO
-  contains 16, 24, 32, 48, 64, 128, and 256 px sizes.
+- The locally rebuilt Windows app passed upload → scan → continuous lower-Roman
+  page numbering from 3 → table repair → DOCX and report downloads → ZIP
+  validation → clean shutdown. The smoke test also verified the public-document
+  and English legal presets, sanitized report paths, recorded numbering changes,
+  and an unchanged source hash.
+- The local Windows executable is 14,747,197 bytes with SHA-256
+  `0bbf11cbc9b9c67d136aeb3a10a12534dc3bb8202ad42d17705cdb113c2d4819`;
+  its extracted Windows icon is 32 x 32 px.
 - The document-skill LibreOffice renderer was unavailable on this machine; that
   path is UNVERIFIED and is not counted as a pass.
 
@@ -126,6 +137,8 @@ numbers must always retain visible user choices.
 
 - Public repository: <https://github.com/leavemagic-cyber/docxfix>
 - Current release: <https://github.com/leavemagic-cyber/docxfix/releases/tag/v0.1.1>
+- `v0.2.0` is locally verified but not yet pushed, tagged, or published at this
+  checkpoint.
 - Tag `v0.1.1` points to commit `5b633a47edcc954904c784c10dc02847358c3185`.
 - Main CI run `33323323050` and tag CI run `33323377216` passed on Windows
   and Ubuntu with Python 3.11 and 3.13.
