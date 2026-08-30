@@ -136,18 +136,18 @@ numbers must always retain visible user choices.
 ## Release state
 
 - Public repository: <https://github.com/leavemagic-cyber/docxfix>
-- Current release: <https://github.com/leavemagic-cyber/docxfix/releases/tag/v0.1.1>
-- `v0.2.0` is locally verified but not yet pushed, tagged, or published at this
-  checkpoint.
-- Tag `v0.1.1` points to commit `5b633a47edcc954904c784c10dc02847358c3185`.
-- Main CI run `33323323050` and tag CI run `33323377216` passed on Windows
+- Current release: <https://github.com/leavemagic-cyber/docxfix/releases/tag/v0.2.0>
+- Tag `v0.2.0` points to commit
+  `d58c232c6921eac108c37d443b188bba73a24e54`.
+- Main CI run `33329452646` and tag CI run `33329551350` passed on Windows
   and Ubuntu with Python 3.11 and 3.13.
-- Release run `33323377208` rebuilt and smoke-tested the Windows app before
-  publishing `DocxFix-windows-x64.exe` (14,694,921 bytes) and
+- Release run `33329551510` rebuilt and smoke-tested the Windows app before
+  publishing `DocxFix-windows-x64.exe` (14,704,350 bytes) and
   `SHA256SUMS.txt`.
 - Executable SHA-256:
-  `23f306b49c545a50c6e03c45c44f63b872ab2dbfad4df8f6e759c464ed770b09`.
-  The public release was downloaded again; its checksum matched, and the
-  downloaded executable exposed the expected 32 px DocxFix icon.
+  `eeb48c93ca4c9ee961a3322ffa510f8fdd040d00fbaf469c18f94857bb9ccb77`.
+  The public release was downloaded again; its checksum matched, its associated
+  DocxFix icon was 32 x 32 px, and the packaged upload -> scan -> repair ->
+  DOCX/report download smoke path passed.
 - Repository is public with Issues and Discussions enabled, wiki disabled,
   relevant topics applied, and private vulnerability reporting enabled.
