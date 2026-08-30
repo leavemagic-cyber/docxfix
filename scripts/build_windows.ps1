@@ -13,6 +13,7 @@ try {
         --onefile `
         --windowed `
         --name $Name `
+        --icon "src\docxfix\web\assets\docxfix.ico" `
         --collect-data docxfix `
         src\docxfix\__main__.py
     if ($LASTEXITCODE -ne 0) {

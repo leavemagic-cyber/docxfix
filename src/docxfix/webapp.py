@@ -29,6 +29,14 @@ from docxfix.tables import TableRepairOptions
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_JSON_BYTES = 1024 * 1024
+STATIC_FILES = {
+    "/": ("web/index.html", "text/html; charset=utf-8"),
+    "/index.html": ("web/index.html", "text/html; charset=utf-8"),
+    "/app.js": ("web/app.js", "text/javascript; charset=utf-8"),
+    "/styles.css": ("web/styles.css", "text/css; charset=utf-8"),
+    "/assets/docxfix-icon.png": ("web/assets/docxfix-icon.png", "image/png"),
+    "/favicon.ico": ("web/assets/docxfix.ico", "image/x-icon"),
+}
 
 
 @dataclass(slots=True)
@@ -161,7 +169,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self._schemes()
             elif route.startswith("/api/download/"):
                 self._download(unquote(route.removeprefix("/api/download/")))
-            elif route in ("/", "/index.html", "/app.js", "/styles.css"):
+            elif route in STATIC_FILES:
                 self._static(route)
             else:
                 self._error(FileNotFoundError("Not found"), HTTPStatus.NOT_FOUND)
@@ -192,13 +200,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             self._error(error, HTTPStatus.BAD_REQUEST)
 
     def _static(self, route: str) -> None:
-        name = "index.html" if route in ("/", "/index.html") else route.lstrip("/")
-        mime = {
-            "index.html": "text/html; charset=utf-8",
-            "app.js": "text/javascript; charset=utf-8",
-            "styles.css": "text/css; charset=utf-8",
-        }[name]
-        content = files("docxfix").joinpath("web", name).read_bytes()
+        resource, mime = STATIC_FILES[route]
+        content = files("docxfix").joinpath(*resource.split("/")).read_bytes()
         self._send_bytes(content, mime)
 
     def _schemes(self) -> None:

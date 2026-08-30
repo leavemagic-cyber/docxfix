@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 - 2026-08-31
+
+- Add a dedicated DocxFix brand icon to the web interface, favicon, closed
+  screen, and packaged Windows executable.
+- Redesign the complete desktop and mobile interface with a clearer visual
+  hierarchy while preserving the same three-step workflow.
+- Update the public interface screenshot.
+
 ## 0.1.0 - 2026-08-31
 
 - Add a three-step local interface in Traditional Chinese and English.

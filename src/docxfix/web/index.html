@@ -4,16 +4,23 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="One-click local Word layout repair.">
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23087f70'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Arial' font-size='34' font-weight='700' fill='white'%3ED%3C/text%3E%3C/svg%3E">
+    <meta name="theme-color" content="#071f25">
+    <link rel="icon" type="image/png" href="/assets/docxfix-icon.png">
+    <link rel="apple-touch-icon" href="/assets/docxfix-icon.png">
     <title>DocxFix</title>
     <link rel="stylesheet" href="/styles.css">
     <script src="/app.js" defer></script>
   </head>
   <body>
+    <div class="ambient ambient-one" aria-hidden="true"></div>
+    <div class="ambient ambient-two" aria-hidden="true"></div>
     <header class="topbar">
       <a class="brand" href="/" aria-label="DocxFix home">
-        <span class="brand-mark">D</span>
-        <span>DocxFix</span>
+        <img class="brand-mark" src="/assets/docxfix-icon.png" alt="">
+        <span class="brand-copy">
+          <strong>DocxFix</strong>
+          <small>LOCAL WORD FORMATTER</small>
+        </span>
       </a>
       <div class="top-actions">
         <span class="local-pill" data-i18n="localOnly">只在你的電腦處理</span>
@@ -24,14 +31,49 @@
 
     <main>
       <section class="hero">
-        <p class="eyebrow" data-i18n="eyebrow">WORD 排版救援</p>
-        <h1 data-i18n="heroTitle">把亂掉的 Word，三步修好。</h1>
-        <p class="hero-copy" data-i18n="heroCopy">
-          題號、空白對齊、目錄、頁碼、跨頁表格一次整理；不改內容、不上傳、永遠另存新檔。
-        </p>
+        <div class="hero-content">
+          <p class="eyebrow"><span aria-hidden="true"></span><b data-i18n="eyebrow">WORD 排版救援</b></p>
+          <h1 data-i18n="heroTitle">把亂掉的 Word，三步修好。</h1>
+          <p class="hero-copy" data-i18n="heroCopy">
+            題號、空白對齊、目錄、頁碼、跨頁表格一次整理；不改內容、不上傳、永遠另存新檔。
+          </p>
+          <div class="hero-proof" aria-label="Product guarantees">
+            <span data-i18n="trustLocal">本機離線處理</span>
+            <span data-i18n="trustCopy">永遠另存新檔</span>
+            <span data-i18n="trustNoAi">不需要 AI 模型</span>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="visual-glow"></div>
+          <div class="paper-card paper-before">
+            <div class="paper-head"><span>DOCX</span><i></i><i></i><i></i></div>
+            <div class="messy-row row-one"><b>一、</b><span></span></div>
+            <div class="messy-row row-two"><b>（一）</b><span></span></div>
+            <div class="messy-row row-three"><b>1.</b><span></span></div>
+            <div class="messy-row row-four"><b>（1）</b><span></span></div>
+          </div>
+          <div class="repair-orbit">
+            <img src="/assets/docxfix-icon.png" alt="">
+          </div>
+          <div class="paper-card paper-after">
+            <div class="paper-head"><span>FIXED</span><i></i><i></i><i></i></div>
+            <div class="clean-row"><b>一、</b><span></span></div>
+            <div class="clean-row"><b>（一）</b><span></span></div>
+            <div class="clean-row"><b>1.</b><span></span></div>
+            <div class="clean-row"><b>（1）</b><span></span></div>
+            <div class="success-dot">✓</div>
+          </div>
+        </div>
       </section>
 
       <section class="app-shell" aria-live="polite">
+        <div class="app-topline">
+          <span class="app-topline-dot"></span>
+          <span>DOCX WORKSPACE</span>
+          <span class="app-topline-rule"></span>
+          <span>01 — 03</span>
+        </div>
         <div class="step-heading">
           <span class="step-number">1</span>
           <div>
@@ -42,13 +84,17 @@
 
         <input id="fileInput" type="file" accept=".docx" hidden>
         <button id="dropZone" class="drop-zone" type="button">
-          <span class="drop-icon" aria-hidden="true">＋</span>
+          <span class="drop-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" role="img">
+              <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>
+            </svg>
+          </span>
           <strong data-i18n="dropTitle">拖進來，或點這裡選檔</strong>
           <span data-i18n="dropHint">最大 50 MB · 原檔不會被覆寫</span>
         </button>
 
         <div id="fileSummary" class="file-summary hidden">
-          <div class="file-badge">W</div>
+          <div class="file-badge"><img src="/assets/docxfix-icon.png" alt=""></div>
           <div class="file-info">
             <strong id="fileName"></strong>
             <span id="scanSummary"></span>
@@ -226,9 +272,9 @@
       </section>
 
       <section class="trust-row" aria-label="Safety">
-        <span data-i18n="trustLocal">本機離線處理</span>
-        <span data-i18n="trustCopy">永遠另存新檔</span>
-        <span data-i18n="trustNoAi">不需要 AI 模型</span>
+        <span><b>01</b><i data-i18n="trustLocal">本機離線處理</i></span>
+        <span><b>02</b><i data-i18n="trustCopy">永遠另存新檔</i></span>
+        <span><b>03</b><i data-i18n="trustNoAi">不需要 AI 模型</i></span>
       </section>
     </main>
 

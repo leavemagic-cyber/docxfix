@@ -563,9 +563,10 @@ async function fixDocument() {
 function showClosedScreen() {
   const card = document.createElement("section");
   card.className = "closed-card";
-  const mark = document.createElement("span");
+  const mark = document.createElement("img");
   mark.className = "brand-mark";
-  mark.textContent = "D";
+  mark.src = "/assets/docxfix-icon.png";
+  mark.alt = "";
   const title = document.createElement("h1");
   title.textContent = t("closedTitle");
   const copy = document.createElement("p");

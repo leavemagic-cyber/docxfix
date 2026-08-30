@@ -74,6 +74,11 @@ class WebAppTests(unittest.TestCase):
             self.assertIn("更換題號", html)
             self.assertIn("default-src 'self'", response.headers["Content-Security-Policy"])
 
+        with urllib.request.urlopen(f"{self.base_url}/assets/docxfix-icon.png") as response:
+            icon = response.read()
+            self.assertEqual(response.headers["Content-Type"], "image/png")
+            self.assertTrue(icon.startswith(b"\x89PNG\r\n\x1a\n"))
+
         scan_request = urllib.request.Request(
             f"{self.base_url}/api/scan?filename=sample.docx&scheme=tw-common",
             data=self.source.read_bytes(),
