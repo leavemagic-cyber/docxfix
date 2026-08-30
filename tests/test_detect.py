@@ -16,9 +16,16 @@ class SchemeTests(unittest.TestCase):
 
     def test_taiwan_presets_have_expected_previews(self) -> None:
         self.assertEqual(get_scheme("tw-thesis").preview, "壹、 → 一、 → （一） → 1. → （1）")
-        self.assertEqual(get_scheme("tw-public").preview, "一、 → (一) → 1、 → (1) → 甲、")
+        public = get_scheme("tw-public")
+        self.assertEqual(public.preview, "一、 → (一) → １、 → (１)")
+        self.assertEqual(
+            [level.number_format for level in public.levels],
+            ["taiwaneseCounting", "taiwaneseCounting", "decimalFullWidth", "decimalFullWidth"],
+        )
         self.assertEqual(get_scheme("tw-common").preview, "一、 → （一） → 1、 → （1） → 甲、")
-        self.assertEqual(get_scheme("tw-law").preview, "第1條 → 一、 → （一） → 1、")
+        law = get_scheme("tw-law")
+        self.assertEqual(law.preview, "第1條 → 一、 → （一） → １、")
+        self.assertEqual(law.levels[-1].number_format, "decimalFullWidth")
 
 
 class DetectionTests(unittest.TestCase):
@@ -86,6 +93,30 @@ class DetectionTests(unittest.TestCase):
         self.assertEqual(candidate.kind, "first_line_indent")
         self.assertEqual(candidate.proposed_text, "這是一段足夠長的正文，用來確認首行縮排偵測。")
         self.assertTrue(candidate.selected_by_default)
+
+    def test_numbering_conversion_consumes_spacebar_alignment(self) -> None:
+        result = detect_candidates(
+            [ParagraphSnapshot("    一、          研究背景")],
+            scheme="tw-common",
+        )
+        candidate = result.candidates[0]
+        self.assertEqual(candidate.kind, "outline")
+        self.assertEqual(candidate.consumed_prefix, "    一、          ")
+        self.assertEqual(candidate.proposed_text, "研究背景")
+
+    def test_chinese_ascii_indent_is_safe_but_sentence_spaces_are_preserved(self) -> None:
+        result = detect_candidates(
+            [
+                ParagraphSnapshot("    這是使用空白鍵假裝縮排，而且長度足夠的中文正文。"),
+                ParagraphSnapshot("這是  句子裡原本就有的空白，不應自動刪除。"),
+            ],
+            scheme="tw-common",
+        )
+        self.assertEqual(len(result.candidates), 1)
+        self.assertTrue(result.candidates[0].selected_by_default)
+        self.assertEqual(
+            result.candidates[0].proposed_text, "這是使用空白鍵假裝縮排，而且長度足夠的中文正文。"
+        )
 
 
 if __name__ == "__main__":

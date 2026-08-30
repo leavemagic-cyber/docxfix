@@ -7,18 +7,20 @@ from pathlib import Path
 
 from docx import Document
 from docx.enum.table import WD_ROW_HEIGHT_RULE
+from docx.opc.constants import RELATIONSHIP_TYPE
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches
 
 from docxfix.formatter import (
+    ContinuousPaginationOptions,
     FormatOptions,
     PaginationOptions,
     TocOptions,
     format_document,
     scan_document,
 )
-from docxfix.sections import ThesisPageNumberOptions
+from docxfix.sections import PageNumberOptions, ThesisPageNumberOptions
 from docxfix.tables import TableRepairOptions
 
 
@@ -36,7 +38,7 @@ def _make_fixture(path: Path) -> None:
     document.add_paragraph("合成測試文件")
     document.add_paragraph("摘要")
     document.add_paragraph("　　這是一段足夠長的摘要正文，用來確認真正的首行縮排。")
-    document.add_paragraph("一、 研究背景")
+    document.add_paragraph("    一、          研究背景")
     document.add_paragraph("（一） 問題意識")
     document.add_paragraph("1、 第一個問題")
     document.add_paragraph("（1） 問題細節")
@@ -89,7 +91,11 @@ class FormatterTests(unittest.TestCase):
                 pagination=PaginationOptions(
                     front_matter_starts_at=1,
                     body_starts_at=3,
-                    numbering=ThesisPageNumberOptions(),
+                    numbering=ThesisPageNumberOptions(
+                        front_format="upperRoman",
+                        restart_front_at=2,
+                        restart_body_at=7,
+                    ),
                 ),
                 tables=TableRepairOptions(
                     repeat_header_rows=1,
@@ -108,7 +114,7 @@ class FormatterTests(unittest.TestCase):
         self.assertEqual(len(fixed.sections), 3)
         texts = [paragraph.text for paragraph in fixed.paragraphs]
         self.assertIn("研究背景", texts)
-        self.assertNotIn("一、 研究背景", texts)
+        self.assertNotIn("    一、          研究背景", texts)
         self.assertIn("這是一段足夠長的摘要正文，用來確認真正的首行縮排。", texts)
 
         numbering_xml = fixed.part.numbering_part.element.xml
@@ -120,10 +126,10 @@ class FormatterTests(unittest.TestCase):
 
         pg_num_types = [section._sectPr.find(qn("w:pgNumType")) for section in fixed.sections]
         self.assertIsNone(pg_num_types[0])
-        self.assertEqual(pg_num_types[1].get(qn("w:fmt")), "lowerRoman")
-        self.assertEqual(pg_num_types[1].get(qn("w:start")), "1")
+        self.assertEqual(pg_num_types[1].get(qn("w:fmt")), "upperRoman")
+        self.assertEqual(pg_num_types[1].get(qn("w:start")), "2")
         self.assertEqual(pg_num_types[2].get(qn("w:fmt")), "decimal")
-        self.assertEqual(pg_num_types[2].get(qn("w:start")), "1")
+        self.assertEqual(pg_num_types[2].get(qn("w:start")), "7")
         self.assertNotIn(" PAGE ", fixed.sections[0].footer._element.xml)
         self.assertIn(" PAGE ", fixed.sections[1].footer._element.xml)
         self.assertIn(" PAGE ", fixed.sections[2].footer._element.xml)
@@ -140,6 +146,53 @@ class FormatterTests(unittest.TestCase):
                 for paragraph in cell.paragraphs:
                     p_pr = paragraph._p.pPr
                     self.assertIsNone(p_pr.find(qn("w:keepNext")))
+
+    def test_continuous_page_numbers_are_user_selectable(self) -> None:
+        target = self.root / "continuous.docx"
+        report = format_document(
+            self.source,
+            target,
+            FormatOptions(
+                scheme="tw-common",
+                selected_candidate_ids=frozenset(),
+                pagination=ContinuousPaginationOptions(
+                    PageNumberOptions(number_format="lowerRoman", start_at=3)
+                ),
+            ),
+        )
+        self.assertTrue(report.pagination_added)
+        fixed = Document(target)
+        self.assertEqual(len(fixed.sections), 1)
+        page_type = fixed.sections[0]._sectPr.find(qn("w:pgNumType"))
+        self.assertEqual(page_type.get(qn("w:fmt")), "lowerRoman")
+        self.assertEqual(page_type.get(qn("w:start")), "3")
+        self.assertIn(" PAGE ", fixed.sections[0].footer._element.xml)
+
+    def test_split_page_numbers_refuse_relationship_backed_footers(self) -> None:
+        source = Document(self.source)
+        footer = source.sections[0].footer
+        relationship_id = footer.part.relate_to(
+            "https://example.com",
+            RELATIONSHIP_TYPE.HYPERLINK,
+            is_external=True,
+        )
+        hyperlink = OxmlElement("w:hyperlink")
+        hyperlink.set(qn("r:id"), relationship_id)
+        footer.paragraphs[0]._p.append(hyperlink)
+        source.save(self.source)
+
+        with self.assertRaisesRegex(ValueError, "images or hyperlinks"):
+            format_document(
+                self.source,
+                self.root / "linked-footer.docx",
+                FormatOptions(
+                    selected_candidate_ids=frozenset(),
+                    pagination=PaginationOptions(
+                        front_matter_starts_at=1,
+                        body_starts_at=3,
+                    ),
+                ),
+            )
 
     def test_never_overwrites_input_or_existing_output(self) -> None:
         with self.assertRaises(ValueError):

@@ -22,7 +22,12 @@ from docxfix.ooxml import (
     set_outline_level,
 )
 from docxfix.schemes import get_scheme
-from docxfix.sections import ThesisPageNumberOptions, apply_thesis_page_numbers
+from docxfix.sections import (
+    PageNumberOptions,
+    ThesisPageNumberOptions,
+    apply_continuous_page_numbers,
+    apply_thesis_page_numbers,
+)
 from docxfix.tables import TableRepairOptions, repair_tables, scan_tables
 
 
@@ -41,11 +46,16 @@ class PaginationOptions:
 
 
 @dataclass(frozen=True, slots=True)
+class ContinuousPaginationOptions:
+    numbering: PageNumberOptions = field(default_factory=PageNumberOptions)
+
+
+@dataclass(frozen=True, slots=True)
 class FormatOptions:
     scheme: str = "auto"
     selected_candidate_ids: frozenset[str] | None = None
     toc: TocOptions | None = None
-    pagination: PaginationOptions | None = None
+    pagination: PaginationOptions | ContinuousPaginationOptions | None = None
     tables: TableRepairOptions | None = None
 
 
@@ -55,6 +65,7 @@ class ScanReport:
     scheme: str
     paragraph_count: int
     section_count: int
+    paragraphs: tuple[dict[str, object], ...]
     candidates: tuple[Candidate, ...]
     tables: tuple[dict[str, object], ...]
 
@@ -64,6 +75,7 @@ class ScanReport:
             "scheme": self.scheme,
             "paragraph_count": self.paragraph_count,
             "section_count": self.section_count,
+            "paragraphs": list(self.paragraphs),
             "candidates": [candidate.to_dict() for candidate in self.candidates],
             "tables": list(self.tables),
         }
@@ -122,6 +134,15 @@ def scan_document(input_path: str | os.PathLike[str], scheme: str = "auto") -> S
         scheme=detection.scheme,
         paragraph_count=len(document.paragraphs),
         section_count=len(document.sections),
+        paragraphs=tuple(
+            {
+                "index": index,
+                "text": paragraph.text[:240],
+                "style": paragraph.style.name if paragraph.style else "",
+            }
+            for index, paragraph in enumerate(document.paragraphs)
+            if paragraph.text.strip()
+        ),
         candidates=detection.candidates,
         tables=tuple(item.to_dict() for item in scan_tables(document)),
     )
@@ -232,7 +253,7 @@ def format_document(
             depth=resolved.toc.depth,
         )
 
-    if resolved.pagination:
+    if isinstance(resolved.pagination, PaginationOptions):
         _validate_paragraph_index(
             resolved.pagination.front_matter_starts_at, paragraph_refs, "front matter"
         )
@@ -243,6 +264,8 @@ def format_document(
             paragraph_refs[resolved.pagination.body_starts_at],
             resolved.pagination.numbering,
         )
+    elif isinstance(resolved.pagination, ContinuousPaginationOptions):
+        apply_continuous_page_numbers(document, resolved.pagination.numbering)
 
     handle, temporary_name = tempfile.mkstemp(
         prefix=f".{target.stem}-", suffix=".docx", dir=target.parent

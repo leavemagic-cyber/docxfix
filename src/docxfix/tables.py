@@ -26,6 +26,8 @@ class TableRepairOptions:
     def __post_init__(self) -> None:
         if self.repeat_header_rows < 0:
             raise ValueError("repeat_header_rows cannot be negative")
+        if self.row_policy not in ("allow_split", "keep_together", "preserve"):
+            raise ValueError(f"Unknown row policy: {self.row_policy}")
 
 
 @dataclass(frozen=True, slots=True)

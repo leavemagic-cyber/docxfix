@@ -77,24 +77,25 @@ SCHEMES: tuple[NumberingScheme, ...] = (
     ),
     NumberingScheme(
         id="tw-public",
-        name_zh_tw="台灣公文（官方半形括號）",
+        name_zh_tw="台灣公文（行政院四層）",
         name_en="Taiwan official document",
-        description_zh_tw="依行政院文書處理規則；括號使用半形。",
-        description_en="Taiwan official-document hierarchy with half-width parentheses.",
+        description_zh_tw="依行政院文書處理手冊；括號半形、阿拉伯題號全形。",
+        description_en=(
+            "Executive Yuan hierarchy with half-width parentheses and full-width digits."
+        ),
         levels=(
             _level("taiwaneseCounting", "%1、", "一、", rf"[{ZH_COMMON}]+、"),
             _level("taiwaneseCounting", "(%2)", "(一)", rf"[（(][{ZH_COMMON}]+[）)]"),
-            _level("decimal", "%3、", "1、", r"\d+、"),
-            _level("decimal", "(%4)", "(1)", r"[（(]\d+[）)]"),
-            _level("ideographTraditional", "%5、", "甲、", rf"[{ZH_STEMS}]、"),
+            _level("decimalFullWidth", "%3、", "１、", r"\d+、"),
+            _level("decimalFullWidth", "(%4)", "(１)", r"[（(]\d+[）)]"),
         ),
     ),
     NumberingScheme(
         id="tw-common",
         name_zh_tw="繁中一般文件（全形括號）",
         name_en="Traditional Chinese general",
-        description_zh_tw="與公文順序相同，但使用多數人熟悉的全形括號。",
-        description_en="A familiar full-width variant for general Traditional Chinese documents.",
+        description_zh_tw="常見全形括號與甲乙層級；是實用選項，不宣稱為公文標準。",
+        description_en="A practical full-width hierarchy with an extra stem level.",
         levels=(
             _level("taiwaneseCounting", "%1、", "一、", rf"[{ZH_COMMON}]+、"),
             _level(
@@ -126,7 +127,7 @@ SCHEMES: tuple[NumberingScheme, ...] = (
                 "（一）",
                 rf"[（(][{ZH_COMMON}]+[）)]",
             ),
-            _level("decimal", "%4、", "1、", r"\d+、"),
+            _level("decimalFullWidth", "%4、", "１、", r"\d+、"),
         ),
     ),
     NumberingScheme(

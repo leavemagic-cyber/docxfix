@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from docxfix.formatter import (
+    ContinuousPaginationOptions,
     FormatOptions,
     PaginationOptions,
     TocOptions,
@@ -14,7 +15,7 @@ from docxfix.formatter import (
     scan_document,
 )
 from docxfix.schemes import list_schemes
-from docxfix.sections import ThesisPageNumberOptions
+from docxfix.sections import PageNumberOptions, ThesisPageNumberOptions
 from docxfix.tables import TableRepairOptions
 
 
@@ -27,7 +28,12 @@ def _parser() -> argparse.ArgumentParser:
         prog="docxfix",
         description="Repair Word layout without overwriting the original document.",
     )
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(dest="command")
+
+    ui = commands.add_parser("ui", help="Open the one-click local interface")
+    ui.add_argument("--host", choices=("127.0.0.1", "localhost"), default="127.0.0.1")
+    ui.add_argument("--port", type=int, default=0)
+    ui.add_argument("--no-browser", action="store_true")
 
     scan = commands.add_parser("scan", help="Inspect a DOCX without changing it")
     scan.add_argument("input", type=Path)
@@ -53,6 +59,20 @@ def _parser() -> argparse.ArgumentParser:
         choices=("lowerRoman", "upperRoman", "decimal"),
         default="lowerRoman",
     )
+    fix.add_argument(
+        "--body-format",
+        choices=("lowerRoman", "upperRoman", "decimal"),
+        default="decimal",
+    )
+    fix.add_argument("--front-number-start", type=int, default=1)
+    fix.add_argument("--body-number-start", type=int, default=1)
+    fix.add_argument("--continuous-page-numbers", action="store_true")
+    fix.add_argument(
+        "--page-format",
+        choices=("lowerRoman", "upperRoman", "decimal"),
+        default="decimal",
+    )
+    fix.add_argument("--page-start", type=int, default=1)
     fix.add_argument("--repair-tables", action="store_true")
     fix.add_argument("--repeat-header-rows", type=int, default=1)
     fix.add_argument(
@@ -66,20 +86,30 @@ def _parser() -> argparse.ArgumentParser:
 def _format_options(args: argparse.Namespace, parser: argparse.ArgumentParser) -> FormatOptions:
     if (args.front_start is None) != (args.body_start is None):
         parser.error("--front-start and --body-start must be provided together")
+    if args.continuous_page_numbers and args.front_start is not None:
+        parser.error("continuous and split page-number options cannot be combined")
     toc = (
         TocOptions(args.toc_before, title=args.toc_title, depth=args.toc_depth)
         if args.toc_before is not None
         else None
     )
-    pagination = (
-        PaginationOptions(
+    if args.continuous_page_numbers:
+        pagination = ContinuousPaginationOptions(
+            PageNumberOptions(args.page_format, args.page_start)
+        )
+    elif args.front_start is not None:
+        pagination = PaginationOptions(
             args.front_start,
             args.body_start,
-            ThesisPageNumberOptions(front_format=args.front_format),
+            ThesisPageNumberOptions(
+                front_format=args.front_format,
+                body_format=args.body_format,
+                restart_front_at=args.front_number_start,
+                restart_body_at=args.body_number_start,
+            ),
         )
-        if args.front_start is not None
-        else None
-    )
+    else:
+        pagination = None
     tables = (
         TableRepairOptions(
             repeat_header_rows=args.repeat_header_rows,
@@ -101,6 +131,15 @@ def _format_options(args: argparse.Namespace, parser: argparse.ArgumentParser) -
 def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
+    if args.command in (None, "ui"):
+        from docxfix.webapp import run_server
+
+        run_server(
+            host=getattr(args, "host", "127.0.0.1"),
+            port=getattr(args, "port", 0),
+            open_browser=not getattr(args, "no_browser", False),
+        )
+        return 0
     if args.command == "scan":
         result = scan_document(args.input, args.scheme)
     else:

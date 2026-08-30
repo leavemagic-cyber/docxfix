@@ -56,8 +56,8 @@ _TW_SIGNAL = re.compile(
     rf"^[ \t\u3000]*(?:[{ZH_FINANCIAL}]+、|[一二三四五六七八九十]+、|"
     rf"[（(][一二三四五六七八九十]+[）)]|\d+、|[（(]\d+[）)]|[{ZH_STEMS}]、)"
 )
-_FULLWIDTH_INDENT = re.compile(r"^(?P<prefix>\u3000{2})(?P<body>\S.*)$")
-_ASCII_INDENT = re.compile(r"^(?P<prefix> {4,})(?P<body>\S.*)$")
+_LEADING_LAYOUT_SPACE = re.compile(r"^(?P<prefix>[ \t\u3000]+)(?P<body>\S.*)$")
+_CJK_START = re.compile(r"^[\u3400-\u9fff]")
 _SENTENCE_END = re.compile(r"[。！？!?；;]$")
 _LEGAL_ARTICLE = re.compile(
     r"^[ \t\u3000]*(?P<prefix>第\s*(?P<number>\d+)(?:-(?P<insert>\d+))?\s*條"
@@ -115,6 +115,19 @@ def _outline_confidence(snapshot: ParagraphSnapshot, match: _OutlineMatch) -> tu
     if len(body) <= 120:
         return 0.78, "Recognized outline marker, but the paragraph may be body text."
     return 0.55, "Long numbered paragraph; review before converting it to a heading."
+
+
+def _indent_confidence(prefix: str, body: str) -> tuple[float, str] | None:
+    width = prefix.count(" ") + prefix.count("\u3000") * 2 + prefix.count("\t") * 4
+    if width < 2:
+        return None
+    if prefix.count("\u3000") >= 2:
+        return 0.95, "Leading full-width spaces are a conventional fake first-line indent."
+    if width >= 4 and _CJK_START.match(body):
+        return 0.9, "Leading spaces before Chinese body text are a likely fake first-line indent."
+    if width >= 4:
+        return 0.68, "Leading spaces or tabs may be intentional; review before converting."
+    return 0.55, "A short run of leading spaces may be intentional; review before converting."
 
 
 def detect_candidates(
@@ -189,15 +202,14 @@ def detect_candidates(
             )
             continue
 
-        indent_match = _FULLWIDTH_INDENT.match(snapshot.text)
-        confidence = 0.95
-        reason = "Two full-width spaces are a conventional fake first-line indent."
-        if not indent_match:
-            indent_match = _ASCII_INDENT.match(snapshot.text)
-            confidence = 0.68
-            reason = "Leading ASCII spaces may be intentional; review before converting."
-
-        if indent_match and len(indent_match["body"].strip()) >= 12:
+        indent_match = _LEADING_LAYOUT_SPACE.match(snapshot.text)
+        indent_evidence = (
+            _indent_confidence(indent_match["prefix"], indent_match["body"])
+            if indent_match
+            else None
+        )
+        if indent_match and indent_evidence and len(indent_match["body"].strip()) >= 12:
+            confidence, reason = indent_evidence
             candidates.append(
                 Candidate(
                     id=f"p{index}-indent",
