@@ -539,6 +539,7 @@ h1 {
 }
 
 .outline-button:hover { border-color: var(--brand); transform: translateY(-1px); }
+.outline-button:disabled { cursor: not-allowed; opacity: 0.48; transform: none; }
 .scheme-chooser { margin-top: 13px; }
 .scheme-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 
@@ -573,6 +574,20 @@ h1 {
 .scheme-card strong { font-size: 14px; }
 .scheme-card span { color: var(--muted); font-size: 11px; line-height: 1.5; }
 .scheme-card code { color: var(--brand-dark); font-family: inherit; font-size: 11px; font-weight: 850; }
+.scheme-tools {
+  margin-top: 12px;
+  padding: 14px 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  background: rgb(255 255 255 / 68%);
+  border: 1px dashed #a9cec5;
+  border-radius: 15px;
+}
+
+.scheme-tool-actions { display: flex; flex: 0 0 auto; gap: 9px; }
+.scheme-tools p { max-width: 430px; margin: 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
 .recommended {
   padding: 3px 7px;
   color: var(--brand-dark) !important;
@@ -921,6 +936,8 @@ footer {
   .drop-zone { min-height: 195px; padding: 24px 16px; }
   .scheme-cards, .boundary-panel, .page-settings, .split-settings { grid-template-columns: 1fr; }
   .rule-summary { align-items: flex-start; }
+  .scheme-tools { align-items: stretch; flex-direction: column; }
+  .scheme-tool-actions { display: grid; grid-template-columns: 1fr; }
   .option-row-block, .advanced-row { align-items: stretch; flex-direction: column; }
   .option-row { padding: 18px 15px; }
   .segmented { width: 100%; }

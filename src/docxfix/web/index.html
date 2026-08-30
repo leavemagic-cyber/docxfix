@@ -19,7 +19,7 @@
         <img class="brand-mark" src="/assets/docxfix-icon.png" alt="">
         <span class="brand-copy">
           <strong>DocxFix</strong>
-          <small>LOCAL WORD FORMATTER</small>
+          <small>LOCAL WORD STRUCTURE REPAIR</small>
         </span>
       </a>
       <div class="top-actions">
@@ -32,10 +32,10 @@
     <main>
       <section class="hero">
         <div class="hero-content">
-          <p class="eyebrow"><span aria-hidden="true"></span><b data-i18n="eyebrow">WORD 排版救援</b></p>
-          <h1 data-i18n="heroTitle">把亂掉的 Word，三步修好。</h1>
+          <p class="eyebrow"><span aria-hidden="true"></span><b data-i18n="eyebrow">WORD 結構修復</b></p>
+          <h1 data-i18n="heroTitle">把土法排版，修回真正的 Word 結構。</h1>
           <p class="hero-copy" data-i18n="heroCopy">
-            題號、空白對齊、目錄、頁碼、跨頁表格一次整理；不改內容、不上傳、永遠另存新檔。
+            把手打題號、空白鍵對齊與亂分節，修成能自動更新的 Word 結構；不改內容、不上傳、永遠另存新檔。
           </p>
           <div class="hero-proof" aria-label="Product guarantees">
             <span data-i18n="trustLocal">本機離線處理</span>
@@ -126,6 +126,20 @@
           </div>
           <div id="schemeChooser" class="scheme-chooser hidden">
             <div id="schemeCards" class="scheme-cards" role="radiogroup"></div>
+            <div class="scheme-tools">
+              <input id="schemeFileInput" type="file" accept=".json,application/json" hidden>
+              <div class="scheme-tool-actions">
+                <button id="importRule" class="outline-button" type="button" data-i18n="importRule">
+                  匯入規則包
+                </button>
+                <button id="exportRule" class="outline-button" type="button" data-i18n="exportRule" disabled>
+                  匯出目前規則
+                </button>
+              </div>
+              <p data-i18n="rulePackHelp">
+                JSON 規則包可以分享給同事，也能套用不同學校、公司或國家的題號。
+              </p>
+            </div>
           </div>
 
           <div class="option-list">

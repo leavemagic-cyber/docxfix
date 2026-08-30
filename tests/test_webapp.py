@@ -69,8 +69,9 @@ class WebAppTests(unittest.TestCase):
     def test_home_and_end_to_end_local_api(self) -> None:
         with urllib.request.urlopen(f"{self.base_url}/") as response:
             html = response.read().decode("utf-8")
-            self.assertIn("把亂掉的 Word，三步修好", html)
+            self.assertIn("把土法排版，修回真正的 Word 結構", html)
             self.assertIn('id="toggleSchemes"', html)
+            self.assertIn('id="schemeFileInput"', html)
             self.assertIn("更換題號", html)
             self.assertIn("default-src 'self'", response.headers["Content-Security-Policy"])
 

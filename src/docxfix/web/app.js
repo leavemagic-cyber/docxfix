@@ -6,9 +6,9 @@ const translations = {
     closeApp: "關閉",
     closedTitle: "DocxFix 已關閉",
     closedCopy: "現在可以關閉這個分頁；原始 Word 檔沒有被移動。",
-    eyebrow: "WORD 排版救援",
-    heroTitle: "把亂掉的 Word，三步修好。",
-    heroCopy: "題號、空白對齊、目錄、頁碼、跨頁表格一次整理；不改內容、不上傳、永遠另存新檔。",
+    eyebrow: "WORD 結構修復",
+    heroTitle: "把土法排版，修回真正的 Word 結構。",
+    heroCopy: "把手打題號、空白鍵對齊與亂分節，修成能自動更新的 Word 結構；不改內容、不上傳、永遠另存新檔。",
     step1Title: "放入 Word 檔",
     step1Copy: "只接受 .docx，檔案不會離開這台電腦。",
     dropTitle: "拖進來，或點這裡選檔",
@@ -19,6 +19,12 @@ const translations = {
     ruleLabel: "題號規則",
     changeRule: "更換題號",
     hideRules: "收起",
+    importRule: "匯入規則包",
+    exportRule: "匯出目前規則",
+    rulePackHelp: "JSON 規則包可以分享給同事，也能套用不同學校、公司或國家的題號。",
+    customRule: "自訂規則",
+    ruleImported: (name) => `已載入規則：${name}`,
+    invalidRule: "這個規則包無法使用。",
     noNumbering: "不改題號",
     noNumberingCopy: "保留目前題號，只處理其他版面問題。",
     tocTitle: "自動建立目錄",
@@ -78,9 +84,9 @@ const translations = {
     closeApp: "Close",
     closedTitle: "DocxFix is closed",
     closedCopy: "You can close this tab now. Your original Word file was not moved.",
-    eyebrow: "WORD LAYOUT RESCUE",
-    heroTitle: "Fix a messy Word file in three steps.",
-    heroCopy: "Repair numbering, spacebar alignment, TOC, page numbers, and cross-page tables. No rewriting, no upload, always a new copy.",
+    eyebrow: "WORD STRUCTURE REPAIR",
+    heroTitle: "Turn manual Word hacks into real structure.",
+    heroCopy: "Convert typed numbering, spacebar alignment, and broken sections into Word structure that can update itself. No rewriting, no upload, always a new copy.",
     step1Title: "Drop in a Word file",
     step1Copy: "DOCX only. Your file never leaves this computer.",
     dropTitle: "Drop it here, or click to choose",
@@ -91,6 +97,12 @@ const translations = {
     ruleLabel: "Numbering rule",
     changeRule: "Change",
     hideRules: "Hide",
+    importRule: "Import rule pack",
+    exportRule: "Export current rule",
+    rulePackHelp: "Share a JSON rule pack with a team, school, company, or another locale.",
+    customRule: "Custom rule",
+    ruleImported: (name) => `Rule loaded: ${name}`,
+    invalidRule: "This rule pack cannot be used.",
     noNumbering: "Keep current numbering",
     noNumberingCopy: "Leave numbering untouched and repair only the other layout issues.",
     tocTitle: "Create a table of contents",
@@ -155,6 +167,7 @@ const state = {
   schemes: [],
   selectedPreset: "auto",
   selectedCandidates: new Set(),
+  customScheme: null,
 };
 
 const byId = (id) => document.getElementById(id);
@@ -188,6 +201,10 @@ function applyLanguage() {
 
 function schemeName(id) {
   if (id === "none") return t("noNumbering");
+  if (id === "custom" || id === state.customScheme?.id) {
+    if (!state.customScheme) return t("customRule");
+    return state.language === "zh" ? state.customScheme.nameZh : state.customScheme.nameEn;
+  }
   const scheme = state.schemes.find((item) => item.id === id);
   if (!scheme) return id;
   return state.language === "zh" ? scheme.nameZh : scheme.nameEn;
@@ -196,6 +213,11 @@ function schemeName(id) {
 function selectedSchemeCopy() {
   if (state.selectedPreset === "auto") return t("automaticCopy");
   if (state.selectedPreset === "none") return t("noNumberingCopy");
+  if (state.selectedPreset === "custom" && state.customScheme) {
+    return state.language === "zh"
+      ? state.customScheme.descriptionZh
+      : state.customScheme.descriptionEn;
+  }
   const scheme = state.schemes.find((item) => item.id === state.selectedPreset);
   if (!scheme) return "";
   return state.language === "zh" ? scheme.descriptionZh : scheme.descriptionEn;
@@ -203,7 +225,12 @@ function selectedSchemeCopy() {
 
 function renderSchemeSummary() {
   if (!state.report) return;
-  const resolved = state.selectedPreset === "auto" ? state.report.scheme : state.selectedPreset;
+  const resolved =
+    state.selectedPreset === "auto"
+      ? state.report.scheme
+      : state.selectedPreset === "custom"
+        ? state.customScheme?.id
+        : state.selectedPreset;
   const prefix = state.selectedPreset === "auto" ? `${t("automatic")}：` : "";
   byId("activeSchemeName").textContent = `${prefix}${schemeName(resolved)}`;
   byId("activeSchemeCopy").textContent = selectedSchemeCopy();
@@ -228,6 +255,19 @@ function renderSchemes() {
       description: t("noNumberingCopy"),
       preview: "",
     },
+    ...(state.customScheme
+      ? [
+          {
+            id: "custom",
+            name: schemeName("custom"),
+            description:
+              state.language === "zh"
+                ? state.customScheme.descriptionZh
+                : state.customScheme.descriptionEn,
+            preview: state.customScheme.preview,
+          },
+        ]
+      : []),
     ...state.schemes
       .filter((item) => item.id !== "tw-thesis-extended")
       .map((item) => ({
@@ -265,7 +305,25 @@ function renderSchemes() {
     button.addEventListener("click", () => chooseScheme(item.id));
     container.append(button);
   });
+  byId("exportRule").disabled = !currentSchemeDefinition();
   renderSchemeSummary();
+}
+
+function currentSchemeDefinition() {
+  if (state.selectedPreset === "custom") return state.customScheme?.definition || null;
+  if (state.selectedPreset === "none") return null;
+  const id = state.selectedPreset === "auto" ? state.report?.scheme : state.selectedPreset;
+  return state.schemes.find((item) => item.id === id)?.definition || null;
+}
+
+function schemeRequest(scheme) {
+  if (scheme === "custom" && state.customScheme) {
+    return {
+      scheme: state.customScheme.id,
+      schemeDefinition: state.customScheme.definition,
+    };
+  }
+  return { scheme: scheme === "none" ? "auto" : scheme };
 }
 
 async function chooseScheme(scheme) {
@@ -274,11 +332,10 @@ async function chooseScheme(scheme) {
   if (!state.token) return;
   setStatus(t("scanning"));
   try {
-    const requestedScheme = scheme === "none" ? "auto" : scheme;
     const response = await fetch("/api/rescan", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: state.token, scheme: requestedScheme }),
+      body: JSON.stringify({ token: state.token, ...schemeRequest(scheme) }),
     });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error);
@@ -290,6 +347,40 @@ async function chooseScheme(scheme) {
   } catch (error) {
     setStatus(error.message || t("genericError"), true);
   }
+}
+
+async function importRulePack(file) {
+  try {
+    const definition = JSON.parse(await file.text());
+    const response = await fetch("/api/schemes/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scheme: "custom", schemeDefinition: definition }),
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error);
+    state.customScheme = payload.scheme;
+    state.selectedPreset = "custom";
+    renderSchemes();
+    if (state.token) await chooseScheme("custom");
+    setStatus(t("ruleImported", schemeName("custom")));
+  } catch (error) {
+    setStatus(error.message || t("invalidRule"), true);
+  } finally {
+    byId("schemeFileInput").value = "";
+  }
+}
+
+function exportRulePack() {
+  const definition = currentSchemeDefinition();
+  if (!definition) return;
+  const content = `${JSON.stringify(definition, null, 2)}\n`;
+  const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${definition.id}.docxfix.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function paragraphLabel(item) {
@@ -434,7 +525,10 @@ async function scanFile(file) {
   setHidden(byId("result"), true);
   setStatus(t("scanning"));
   try {
-    const query = new URLSearchParams({ filename: file.name, scheme: state.selectedPreset });
+    const initialScheme = ["custom", "none"].includes(state.selectedPreset)
+      ? "auto"
+      : state.selectedPreset;
+    const query = new URLSearchParams({ filename: file.name, scheme: initialScheme });
     const response = await fetch(`/api/scan?${query}`, {
       method: "POST",
       headers: { "Content-Type": "application/octet-stream" },
@@ -444,6 +538,16 @@ async function scanFile(file) {
     if (!response.ok) throw new Error(payload.error);
     state.token = payload.token;
     state.report = payload.report;
+    if (state.selectedPreset === "custom" && state.customScheme) {
+      const rescan = await fetch("/api/rescan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: state.token, ...schemeRequest("custom") }),
+      });
+      const rescanned = await rescan.json();
+      if (!rescan.ok) throw new Error(rescanned.error);
+      state.report = rescanned.report;
+    }
     renderReport();
     setHidden(byId("workspace"), false);
     setStatus("");
@@ -505,12 +609,18 @@ async function fixDocument() {
     return;
   }
   const tableEnabled = !byId("tableOption").classList.contains("hidden") && byId("tableToggle").checked;
+  const requestedScheme =
+    state.selectedPreset === "custom"
+      ? schemeRequest("custom")
+      : {
+          scheme:
+            state.selectedPreset === "auto" || state.selectedPreset === "none"
+              ? state.report.scheme
+              : state.selectedPreset,
+        };
   const payload = {
     token: state.token,
-    scheme:
-      state.selectedPreset === "auto" || state.selectedPreset === "none"
-        ? state.report.scheme
-        : state.selectedPreset,
+    ...requestedScheme,
     candidateIds: [...state.selectedCandidates],
     toc: { enabled: tocEnabled, beforeParagraph: body, title: state.language === "zh" ? "目錄" : "Contents", depth: 5 },
     pagination:
@@ -612,6 +722,11 @@ async function initialize() {
     setHidden(chooser, !chooser.classList.contains("hidden"));
     renderSchemeSummary();
   });
+  byId("importRule").addEventListener("click", () => byId("schemeFileInput").click());
+  byId("schemeFileInput").addEventListener("change", (event) => {
+    if (event.target.files[0]) importRulePack(event.target.files[0]);
+  });
+  byId("exportRule").addEventListener("click", exportRulePack);
   byId("tocToggle").addEventListener("change", refreshBoundaries);
   document.querySelectorAll('input[name="pageMode"]').forEach((input) => {
     input.addEventListener("change", refreshBoundaries);
