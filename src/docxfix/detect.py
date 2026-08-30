@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from typing import Literal
 
-from docxfix.schemes import ZH_FINANCIAL, ZH_STEMS, get_scheme
+from docxfix.schemes import ZH_FINANCIAL, ZH_STEMS, NumberingScheme, get_scheme
 
 Kind = Literal["outline", "outline_preserve", "first_line_indent"]
 
@@ -43,6 +43,7 @@ class Candidate:
 class DetectionResult:
     scheme: str
     candidates: tuple[Candidate, ...]
+    scheme_definition: NumberingScheme
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +68,10 @@ _LEGAL_STRUCTURE = re.compile(
     rf"^[ \t\u3000]*第\s*(?:\d+|[{ZH_FINANCIAL}一二三四五六七八九十百千]+)\s*"
     r"(?P<unit>編|章|節)[ \t\u3000]+\S"
 )
+_EN_LEGAL_SIGNAL = re.compile(
+    r"^[ \t\u3000]*(?:[IVXLCDM]+[.．]|[A-Z][.．]|[a-z][.．]|[（(]\d+[）)])"
+    r"[ \t\u3000]+\S"
+)
 
 
 def choose_scheme(paragraphs: Sequence[ParagraphSnapshot]) -> str:
@@ -76,6 +81,8 @@ def choose_scheme(paragraphs: Sequence[ParagraphSnapshot]) -> str:
         return "tw-law"
     if any(re.match(rf"^[ \t\u3000]*[{ZH_FINANCIAL}]+、", item.text) for item in paragraphs):
         return "tw-thesis"
+    if any(_EN_LEGAL_SIGNAL.match(item.text) for item in paragraphs):
+        return "en-legal"
     if any(_TW_SIGNAL.match(item.text) for item in paragraphs):
         return "tw-common"
     return "decimal"
@@ -93,8 +100,7 @@ def _legal_articles_are_safe_to_renumber(
     return numbers == list(range(1, len(numbers) + 1))
 
 
-def _match_outline(text: str, scheme_id: str) -> _OutlineMatch | None:
-    scheme = get_scheme(scheme_id)
+def _match_outline(text: str, scheme: NumberingScheme) -> _OutlineMatch | None:
     for level, definition in enumerate(scheme.levels):
         pattern = re.compile(
             rf"^(?P<prefix>[ \t\u3000]*(?P<marker>{definition.marker_pattern})"
@@ -131,12 +137,16 @@ def _indent_confidence(prefix: str, body: str) -> tuple[float, str] | None:
 
 
 def detect_candidates(
-    paragraphs: Sequence[ParagraphSnapshot], scheme: str = "auto"
+    paragraphs: Sequence[ParagraphSnapshot], scheme: str | NumberingScheme = "auto"
 ) -> DetectionResult:
     """Find manual numbering and fake first-line indents without changing content."""
 
-    resolved = choose_scheme(paragraphs) if scheme == "auto" else scheme
-    get_scheme(resolved)
+    if isinstance(scheme, NumberingScheme):
+        definition = scheme
+    else:
+        resolved = choose_scheme(paragraphs) if scheme == "auto" else scheme
+        definition = get_scheme(resolved)
+    resolved = definition.id
     candidates: list[Candidate] = []
     safe_legal_sequence = resolved != "tw-law" or _legal_articles_are_safe_to_renumber(paragraphs)
 
@@ -184,7 +194,7 @@ def detect_candidates(
             )
             continue
 
-        if outline := _match_outline(snapshot.text, resolved):
+        if outline := _match_outline(snapshot.text, definition):
             confidence, reason = _outline_confidence(snapshot, outline)
             candidates.append(
                 Candidate(
@@ -224,4 +234,4 @@ def detect_candidates(
                 )
             )
 
-    return DetectionResult(resolved, tuple(candidates))
+    return DetectionResult(resolved, tuple(candidates), definition)

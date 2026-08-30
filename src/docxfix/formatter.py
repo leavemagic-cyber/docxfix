@@ -21,7 +21,7 @@ from docxfix.ooxml import (
     set_first_line_chars,
     set_outline_level,
 )
-from docxfix.schemes import get_scheme
+from docxfix.schemes import NumberingScheme
 from docxfix.sections import (
     PageNumberOptions,
     ThesisPageNumberOptions,
@@ -52,7 +52,7 @@ class ContinuousPaginationOptions:
 
 @dataclass(frozen=True, slots=True)
 class FormatOptions:
-    scheme: str = "auto"
+    scheme: str | NumberingScheme = "auto"
     selected_candidate_ids: frozenset[str] | None = None
     toc: TocOptions | None = None
     pagination: PaginationOptions | ContinuousPaginationOptions | None = None
@@ -122,7 +122,9 @@ def _snapshots(document) -> tuple[ParagraphSnapshot, ...]:
     )
 
 
-def scan_document(input_path: str | os.PathLike[str], scheme: str = "auto") -> ScanReport:
+def scan_document(
+    input_path: str | os.PathLike[str], scheme: str | NumberingScheme = "auto"
+) -> ScanReport:
     """Inspect a document and return reversible layout candidates."""
 
     path = Path(input_path).expanduser().resolve()
@@ -204,7 +206,7 @@ def format_document(
     paragraph_refs = list(document.paragraphs)
     detection = detect_candidates(_snapshots(document), resolved.scheme)
     selected = _selected(detection.candidates, resolved.selected_candidate_ids)
-    scheme = get_scheme(detection.scheme)
+    scheme = detection.scheme_definition
     num_id = (
         add_numbering_definition(document, scheme)
         if any(candidate.kind == "outline" for candidate in selected)

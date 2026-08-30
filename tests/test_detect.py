@@ -1,16 +1,25 @@
 from __future__ import annotations
 
 import unittest
+from copy import deepcopy
 
 from docxfix.detect import ParagraphSnapshot, detect_candidates
-from docxfix.schemes import get_scheme, list_schemes
+from docxfix.schemes import get_scheme, list_schemes, scheme_from_dict
 
 
 class SchemeTests(unittest.TestCase):
     def test_required_presets_are_present(self) -> None:
         ids = {scheme.id for scheme in list_schemes()}
         self.assertTrue(
-            {"tw-thesis", "tw-thesis-extended", "tw-public", "tw-common", "tw-law", "decimal"}
+            {
+                "tw-thesis",
+                "tw-thesis-extended",
+                "tw-public",
+                "tw-common",
+                "tw-law",
+                "en-legal",
+                "decimal",
+            }
             <= ids
         )
 
@@ -26,9 +35,52 @@ class SchemeTests(unittest.TestCase):
         law = get_scheme("tw-law")
         self.assertEqual(law.preview, "第1條 → 一、 → （一） → １、")
         self.assertEqual(law.levels[-1].number_format, "decimalFullWidth")
+        self.assertEqual(get_scheme("en-legal").preview, "I. → A. → 1. → a. → (1) → (a)")
+
+    def test_shareable_scheme_round_trip_is_validated(self) -> None:
+        payload = get_scheme("en-legal").to_dict()
+        payload["id"] = "team-contract"
+        custom = scheme_from_dict(payload)
+        self.assertEqual(custom.id, "team-contract")
+        self.assertEqual(custom.preview, "I. → A. → 1. → a. → (1) → (a)")
+
+        invalid = deepcopy(payload)
+        invalid["levels"][1]["level_text"] = "%3."
+        with self.assertRaisesRegex(ValueError, "must include %2"):
+            scheme_from_dict(invalid)
+
+        invalid = deepcopy(payload)
+        invalid["levels"][0]["marker_pattern"] = "(?P<prefix>I\\.)"
+        with self.assertRaisesRegex(ValueError, "named capture"):
+            scheme_from_dict(invalid)
 
 
 class DetectionTests(unittest.TestCase):
+    def test_custom_scheme_drives_detection(self) -> None:
+        payload = get_scheme("en-legal").to_dict()
+        payload["id"] = "team-contract"
+        result = detect_candidates(
+            [ParagraphSnapshot("I. Scope"), ParagraphSnapshot("A. Definitions")],
+            scheme=scheme_from_dict(payload),
+        )
+        self.assertEqual(result.scheme, "team-contract")
+        self.assertEqual([item.level for item in result.candidates], [0, 1])
+
+    def test_auto_detects_english_legal_outline(self) -> None:
+        result = detect_candidates(
+            [
+                ParagraphSnapshot("I. Scope"),
+                ParagraphSnapshot("A. Definitions"),
+                ParagraphSnapshot("1. Service"),
+                ParagraphSnapshot("a. Availability"),
+                ParagraphSnapshot("(1) Exceptions"),
+                ParagraphSnapshot("(a) Scheduled maintenance"),
+            ]
+        )
+        self.assertEqual(result.scheme, "en-legal")
+        self.assertEqual([item.level for item in result.candidates], list(range(6)))
+        self.assertTrue(all(item.selected_by_default for item in result.candidates))
+
     def test_auto_detects_thesis_and_levels(self) -> None:
         result = detect_candidates(
             [

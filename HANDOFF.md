@@ -2,6 +2,26 @@
 
 Updated: 2026-08-31
 
+## Active v0.2 differentiation slice
+
+Owner instruction: adjust the released repository now after current competitor
+research showed that generic one-click Word formatting is already a populated
+category.
+
+This slice keeps the existing local-only and non-overwrite boundaries, while
+moving the product toward auditable Word structure repair:
+
+1. Add a built-in English legal outline and keep native Word numbering as the
+   product's primary distinction.
+2. Add validated, shareable JSON numbering-rule packs with import/export paths
+   in both the CLI and local interface.
+3. Expose a downloadable repair report that records what changed and why.
+4. Reposition the bilingual README and interface honestly; do not claim that
+   DocxFix is the first Word formatter.
+
+ODT, PPTX, generic font cleanup, and broad document beautification remain out
+of scope for this slice.
+
 ## Objective
 
 Build and publish a lightweight, bilingual `.docx` layout fixer for people who
