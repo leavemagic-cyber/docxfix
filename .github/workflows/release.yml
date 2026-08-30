@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install . pyinstaller==6.22.2
+      - shell: pwsh
+        run: ./scripts/build_windows.ps1
+      - shell: pwsh
+        run: |
+          $hash = (Get-FileHash dist/DocxFix-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  DocxFix-windows-x64.exe" | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME `
+            dist/DocxFix-windows-x64.exe `
+            dist/SHA256SUMS.txt `
+            --generate-notes `
+            --title "DocxFix $env:GITHUB_REF_NAME"
