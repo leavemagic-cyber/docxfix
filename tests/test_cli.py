@@ -81,6 +81,18 @@ class CliTests(unittest.TestCase):
             main(["schemes", "--export", get_scheme("decimal").id, "-o", str(target)])
         self.assertEqual(target.read_text(encoding="utf-8"), "keep")
 
+    def test_existing_report_prevents_partial_fixed_copy(self) -> None:
+        source = self.root / "source.docx"
+        Document().save(source)
+        report = self.root / "existing.json"
+        report.write_text("keep", encoding="utf-8")
+
+        with self.assertRaises(FileExistsError), redirect_stdout(io.StringIO()):
+            main(["fix", str(source), "--report", str(report)])
+
+        self.assertFalse((self.root / "source-fixed.docx").exists())
+        self.assertEqual(report.read_text(encoding="utf-8"), "keep")
+
     def test_bilingual_json_reconfigures_legacy_windows_stdout(self) -> None:
         raw = io.BytesIO()
         legacy_stdout = io.TextIOWrapper(raw, encoding="cp950")

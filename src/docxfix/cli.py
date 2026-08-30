@@ -198,6 +198,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "scan":
         result = scan_document(args.input, _scheme_argument(args))
     else:
+        if args.report is not None and args.report.exists():
+            raise FileExistsError(args.report)
         result = format_document(
             args.input,
             args.output,
