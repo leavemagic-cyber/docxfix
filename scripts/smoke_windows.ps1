@@ -42,6 +42,7 @@ $binary = (Resolve-Path -LiteralPath $Executable).Path
 $fixturePath = (Resolve-Path -LiteralPath $Fixture).Path
 $fixtureHash = Get-Sha256 $fixturePath
 $download = Join-Path ([IO.Path]::GetTempPath()) "docxfix-smoke-$PID.docx"
+$reportDownload = Join-Path ([IO.Path]::GetTempPath()) "docxfix-smoke-$PID-report.json"
 $activePorts = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port
 if ($activePorts -contains $Port) {
     throw "The smoke-test port $Port is already in use"
@@ -105,6 +106,10 @@ try {
     if ($publicScheme.preview -ne $expectedPublicPreview) {
         throw "The packaged app does not contain the verified public-document preset"
     }
+    $englishScheme = $schemes.schemes | Where-Object { $_.id -eq "en-legal" }
+    if ($englishScheme.preview -ne "I. → A. → 1. → a. → (1) → (a)") {
+        throw "The packaged app does not contain the English legal preset"
+    }
 
     $scan = Invoke-RestMethod `
         -Uri "http://127.0.0.1:$Port/api/scan?filename=smoke.docx&scheme=auto" `
@@ -145,6 +150,23 @@ try {
         -OutFile $download `
         -UseBasicParsing `
         -TimeoutSec 15
+    if (-not $fixed.reportUrl) {
+        throw "The packaged app did not return a repair-report URL"
+    }
+    Invoke-WebRequest `
+        -Uri "http://127.0.0.1:$Port$($fixed.reportUrl)" `
+        -OutFile $reportDownload `
+        -UseBasicParsing `
+        -TimeoutSec 15
+    $repairReport = Get-Content -Raw -Encoding UTF8 -LiteralPath $reportDownload | ConvertFrom-Json
+    if ($repairReport.input_path -ne "smoke.docx" -or
+        $repairReport.output_path -ne "smoke-fixed.docx") {
+        throw "The packaged repair report exposed an unexpected path"
+    }
+    if ($repairReport.applied_changes.Count -eq 0 -or
+        $repairReport.summary.numbering_converted -eq 0) {
+        throw "The packaged repair report did not record the applied numbering changes"
+    }
     $archive = [IO.Compression.ZipFile]::OpenRead($download)
     try {
         $documentEntry = $archive.GetEntry("word/document.xml")
@@ -202,4 +224,5 @@ try {
         Stop-Process -Id $liveProcessIds -Force -ErrorAction SilentlyContinue
     }
     Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $reportDownload -Force -ErrorAction SilentlyContinue
 }
