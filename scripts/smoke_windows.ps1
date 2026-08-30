@@ -6,6 +6,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 function Get-Sha256([string]$Path) {
     $stream = [IO.File]::OpenRead($Path)
@@ -22,20 +23,42 @@ function Get-Sha256([string]$Path) {
     return [BitConverter]::ToString($bytes).Replace("-", "")
 }
 
+function Update-OwnedProcessIds([int]$RootId, $OwnedIds) {
+    $children = Get-CimInstance Win32_Process -Filter "ParentProcessId = $RootId"
+    foreach ($child in $children) {
+        [void]$OwnedIds.Add([int]$child.ProcessId)
+    }
+}
+
+function Get-LiveProcessIds($OwnedIds) {
+    return @(
+        $OwnedIds | Where-Object {
+            $null -ne (Get-Process -Id $_ -ErrorAction SilentlyContinue)
+        }
+    )
+}
+
 $binary = (Resolve-Path -LiteralPath $Executable).Path
 $fixturePath = (Resolve-Path -LiteralPath $Fixture).Path
 $fixtureHash = Get-Sha256 $fixturePath
 $download = Join-Path ([IO.Path]::GetTempPath()) "docxfix-smoke-$PID.docx"
+$activePorts = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners().Port
+if ($activePorts -contains $Port) {
+    throw "The smoke-test port $Port is already in use"
+}
 $process = Start-Process `
     -FilePath $binary `
     -ArgumentList @("ui", "--no-browser", "--port", "$Port") `
     -PassThru `
     -WindowStyle Hidden
+$ownedProcessIds = [Collections.Generic.HashSet[int]]::new()
+[void]$ownedProcessIds.Add($process.Id)
 
 try {
     $ready = $false
     $deadline = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $deadline) {
+        Update-OwnedProcessIds $process.Id $ownedProcessIds
         if ($process.HasExited) {
             throw "DocxFix exited before the local interface became ready"
         }
@@ -61,7 +84,25 @@ try {
         -Method Get `
         -TimeoutSec 5
     $publicScheme = $schemes.schemes | Where-Object { $_.id -eq "tw-public" }
-    if ($publicScheme.preview -ne "一、 → (一) → １、 → (１)") {
+    $expectedPublicPreview = -join @(
+        [char]0x4E00
+        [char]0x3001
+        " "
+        [char]0x2192
+        " ("
+        [char]0x4E00
+        ") "
+        [char]0x2192
+        " "
+        [char]0xFF11
+        [char]0x3001
+        " "
+        [char]0x2192
+        " ("
+        [char]0xFF11
+        ")"
+    )
+    if ($publicScheme.preview -ne $expectedPublicPreview) {
         throw "The packaged app does not contain the verified public-document preset"
     }
 
@@ -142,13 +183,23 @@ try {
         -Body "{}" `
         -UseBasicParsing `
         -TimeoutSec 5 | Out-Null
-    Wait-Process -Id $process.Id -Timeout 10
-    if (-not $process.HasExited) {
+    $shutdownDeadline = (Get-Date).AddSeconds(15)
+    do {
+        Update-OwnedProcessIds $process.Id $ownedProcessIds
+        $liveProcessIds = Get-LiveProcessIds $ownedProcessIds
+        if ($liveProcessIds.Count -eq 0) {
+            break
+        }
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $shutdownDeadline)
+    if ($liveProcessIds.Count -ne 0) {
         throw "DocxFix did not stop after the close request"
     }
 } finally {
-    if (-not $process.HasExited) {
-        Stop-Process -Id $process.Id -Force
+    Update-OwnedProcessIds $process.Id $ownedProcessIds
+    $liveProcessIds = Get-LiveProcessIds $ownedProcessIds
+    if ($liveProcessIds.Count -ne 0) {
+        Stop-Process -Id $liveProcessIds -Force -ErrorAction SilentlyContinue
     }
     Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue
 }
