@@ -50,6 +50,11 @@ class SchemeTests(unittest.TestCase):
             scheme_from_dict(invalid)
 
         invalid = deepcopy(payload)
+        invalid["levels"][0]["level_text"] = "%10."
+        with self.assertRaisesRegex(ValueError, "cannot reference a deeper level"):
+            scheme_from_dict(invalid)
+
+        invalid = deepcopy(payload)
         invalid["levels"][0]["marker_pattern"] = "(?P<prefix>I\\.)"
         with self.assertRaisesRegex(ValueError, "named capture"):
             scheme_from_dict(invalid)

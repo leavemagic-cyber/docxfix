@@ -283,8 +283,8 @@ def scheme_from_dict(payload: Mapping[str, object]) -> NumberingScheme:
             f"levels[{index - 1}].level_text",
             maximum=64,
         )
-        placeholders = {int(item) for item in re.findall(r"%([1-9])", level_text)}
-        if index not in placeholders or any(item > index for item in placeholders):
+        placeholders = {int(item) for item in re.findall(r"%(\d+)", level_text)}
+        if index not in placeholders or any(item < 1 or item > index for item in placeholders):
             raise ValueError(
                 f"levels[{index - 1}].level_text must include %{index} and cannot reference "
                 "a deeper level"
