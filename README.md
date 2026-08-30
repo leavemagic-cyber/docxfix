@@ -3,18 +3,20 @@
 [![CI](https://github.com/leavemagic-cyber/docxfix/actions/workflows/ci.yml/badge.svg)](https://github.com/leavemagic-cyber/docxfix/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-087f70.svg)](LICENSE)
 
-**Drop in a messy Word file. Get back a clean copy. No Word expertise, no cloud.**
+**Turn manual Word hacks into real structure. No Word expertise, no cloud.**
 
 [繁體中文](README.zh-TW.md)
 
-![DocxFix three-step interface](docs/assets/docxfix-ui.png)
+![DocxFix local structure-repair interface](docs/assets/docxfix-ui.png)
 
 If you lined up headings with the spacebar, typed every number by hand, or gave
-up trying to separate cover and body page numbers, DocxFix is for you.
+up trying to separate cover and body page numbers, DocxFix repairs the hidden
+structure underneath the page.
 
-It turns those visual hacks into real Word layout while keeping the original
-file untouched. Auto detect is the default, never a lock-in: numbering and page
-numbers always have a visible manual choice.
+It converts visual hacks into native Word numbering, indents, sections, fields,
+and table settings while keeping the original file untouched. Auto detect is the
+default, never a lock-in: numbering and page numbers always have a visible manual
+choice, and every run can include a machine-readable repair report.
 
 > **Alpha:** use the repaired copy as a draft and review it before submission.
 
@@ -45,15 +47,37 @@ publisher warning. A SHA-256 file is attached to every release.
 - **Fake paragraph indents** → real first-line indentation. Clear Chinese
   spacebar hacks are automatic; ambiguous cases stay optional.
 - **Numbering choice** → Auto, Keep current numbering, Taiwan thesis, Taiwan
-  official document, Traditional Chinese general, Taiwan statute, or decimal.
+  official document, Traditional Chinese general, Taiwan statute, English legal,
+  decimal, or an imported rule pack.
+- **Shareable rule packs** → export any built-in hierarchy to JSON, edit it, validate
+  it, and reuse it from the local interface or CLI.
 - **Page-number choice** → Keep as is, one continuous sequence, or custom
   cover/front-matter/body sections. Number style and starting value are yours.
 - **Table of contents** → optional Word TOC structure that can be updated later.
 - **Tables stuck on one page** → natural cross-page flow, repeated header rows,
   and removal of fixed-height pagination traps.
+- **Repair evidence** → download JSON showing each selected change, its before/after
+  text, confidence, reason, and anything deliberately skipped.
 
 The built-in Taiwan presets and their source rationale are documented in
-[Numbering references](docs/NUMBERING_REFERENCES.md).
+[Numbering references](docs/NUMBERING_REFERENCES.md). The portable JSON format is
+documented in [Custom numbering rule packs](docs/CUSTOM_RULE_PACKS.md).
+
+## Why another Word tool?
+
+The open-source Word formatting category already has capable projects. For example,
+[Word-Formatter-Pro](https://github.com/cwyalpha/Word-Formatter-Pro) and
+[docformat-gui](https://github.com/KaguraNanaga/docformat-gui) cover broad document
+cleanup, while [thesis-typeset](https://github.com/153lsr/thesis-typeset) targets
+configurable thesis formatting. DocxFix deliberately takes a narrower path:
+
+- repair manually faked layout into native Word structure;
+- let the user inspect and select proposed changes before applying them;
+- make numbering hierarchies portable across languages and organizations; and
+- produce a repair report instead of asking the user to trust a black box.
+
+It is not a universal school-template engine, a writing assistant, or an AI document
+beautifier.
 
 ## Safety rules
 
@@ -91,7 +115,8 @@ available:
 
 ```powershell
 docxfix scan report.docx
-docxfix fix report.docx --scheme tw-common --repair-tables
+docxfix schemes --export en-legal --output my-outline.json
+docxfix fix report.docx --scheme-file my-outline.json --repair-tables --report repair.json
 docxfix fix thesis.docx --front-start 4 --body-start 12 --front-format lowerRoman
 docxfix fix report.docx --continuous-page-numbers --page-format decimal --page-start 1
 ```

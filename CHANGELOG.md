@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 - 2026-08-31
+
+- Reposition DocxFix around auditable repair of native Word structure instead
+  of broad document beautification.
+- Add an English legal outline preset: `I. → A. → 1. → a. → (1) → (a)`.
+- Add validated, bilingual JSON numbering-rule packs with import and export in
+  both the CLI and local interface.
+- Add downloadable repair evidence with per-change before/after text, reason,
+  confidence, skipped changes, and summary counts.
+- Expand automatic detection and tests for English legal outlines and custom
+  numbering hierarchies.
+
 ## 0.1.1 - 2026-08-31
 
 - Add a dedicated DocxFix brand icon to the web interface, favicon, closed

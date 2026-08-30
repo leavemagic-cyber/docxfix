@@ -22,6 +22,19 @@ moving the product toward auditable Word structure repair:
 ODT, PPTX, generic font cleanup, and broad document beautification remain out
 of scope for this slice.
 
+### v0.2 implementation milestone
+
+- `f9e2c75` adds the validated rule-pack core, English legal preset, custom
+  scheme detection/formatting, and behavior tests.
+- `66074a6` adds CLI and local-API import/export/validation paths.
+- `bb0fc77` adds the bilingual rule-pack controls and new structure-repair
+  positioning to the local interface.
+- `f5d0f38` adds per-change repair evidence and JSON downloads in both the CLI
+  and local interface.
+- The focused and full synthetic test suite currently passes with 24 tests;
+  release-path, browser, package-content, and reviewer-role verification remain
+  open before tagging `v0.2.0`.
+
 ## Objective
 
 Build and publish a lightweight, bilingual `.docx` layout fixer for people who
@@ -37,7 +50,12 @@ numbers must always retain visible user choices.
 - Modern responsive visual system with a dedicated DocxFix icon shared by the
   page, favicon, closed screen, and Windows executable.
 - Numbering choices: Auto, Keep current numbering, Taiwan thesis, Taiwan
-  official document, Traditional Chinese general, Taiwan statute, and decimal.
+  official document, Traditional Chinese general, Taiwan statute, English
+  legal, decimal, and an imported custom rule pack.
+- Validated bilingual JSON numbering-rule packs can be exported, imported,
+  previewed, and shared from both the CLI and local interface.
+- Every repair can produce a JSON evidence report with per-change before/after
+  text, reason, confidence, skipped changes, and summary counts.
 - Official Taiwan public-document preset corrected to the Executive Yuan's
   four levels: `一、 → (一) → １、 → (１)`.
 - Taiwan statute structure: `第1條 → 項（unnumbered）→ 一、 → （一） → １、`.

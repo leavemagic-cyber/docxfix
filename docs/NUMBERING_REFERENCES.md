@@ -60,13 +60,18 @@ DocxFix 的選項是「常用且有來源的起點」，不是全台唯一格式
 
 - [全國法規資料庫：中央法規標準法第 8 條](https://law.moj.gov.tw/LawClass/LawSingle.aspx?pcode=A0030133&flno=8)
 
-### 繁中一般文件與數字章節
+### 英文法律文件、繁中一般文件與數字章節
 
 - 「繁中一般文件」使用
   `一、 → （一） → 1、 → （1） → 甲、`，是常見且方便的實用組合，
   不標示為公文或論文官方標準。
+- 「英文法律文件」使用 `I. → A. → 1. → a. → (1) → (a)`，是合約、政策與
+  法律工作中常見的實用起點，不宣稱為任何法院、政府或出版社的唯一標準。
 - 「數字章節」使用 `1 → 1.1 → 1.1.1 …`，供英文、技術報告與採十進位章節的
   文件選用。
+
+這三種實用組合若不符合單位規定，可以先匯出再修改成
+[自訂題號規則包](CUSTOM_RULE_PACKS.md)。
 
 ## English
 
@@ -82,6 +87,11 @@ numbering and pagination always remain user-selectable.
 - **Taiwan statute:** `第1條 → unnumbered paragraph → 一、 → （一） → １、`,
   following Article 8 of the Central Regulation Standard Act. Inserted article labels
   are preserved instead of blindly renumbered.
+- **English legal outline:** `I. → A. → 1. → a. → (1) → (a)`, a practical
+  starting point for contracts, policies, and legal work rather than a claim of one
+  universal legal standard.
+- **Custom rule packs:** any built-in hierarchy can be exported, edited, validated,
+  and shared using the [portable JSON format](CUSTOM_RULE_PACKS.md).
 - **Pagination:** a common thesis split uses Roman numerals for front matter and
   Arabic numerals for the body. DocxFix also lets the user preserve existing page
   numbers, use one continuous sequence, or choose both formats and starting values.
