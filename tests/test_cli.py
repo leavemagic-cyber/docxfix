@@ -81,6 +81,16 @@ class CliTests(unittest.TestCase):
             main(["schemes", "--export", get_scheme("decimal").id, "-o", str(target)])
         self.assertEqual(target.read_text(encoding="utf-8"), "keep")
 
+    def test_bilingual_json_reconfigures_legacy_windows_stdout(self) -> None:
+        raw = io.BytesIO()
+        legacy_stdout = io.TextIOWrapper(raw, encoding="cp950")
+        with redirect_stdout(legacy_stdout):
+            self.assertEqual(main(["schemes", "--export", "tw-common"]), 0)
+        legacy_stdout.flush()
+
+        payload = json.loads(raw.getvalue().decode("utf-8"))
+        self.assertIn("〇", payload["levels"][0]["marker_pattern"])
+
 
 if __name__ == "__main__":
     unittest.main()

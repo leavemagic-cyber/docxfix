@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from docxfix.formatter import (
@@ -17,6 +18,14 @@ from docxfix.formatter import (
 from docxfix.schemes import NumberingScheme, get_scheme, list_schemes, load_scheme
 from docxfix.sections import PageNumberOptions, ThesisPageNumberOptions
 from docxfix.tables import TableRepairOptions
+
+
+def _ensure_utf8_stdout() -> None:
+    """Keep bilingual JSON printable in legacy Windows console encodings."""
+
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(encoding="utf-8")
 
 
 def _schemes() -> list[str]:
@@ -152,6 +161,7 @@ def _format_options(args: argparse.Namespace, parser: argparse.ArgumentParser) -
 
 
 def main(argv: list[str] | None = None) -> int:
+    _ensure_utf8_stdout()
     parser = _parser()
     args = parser.parse_args(argv)
     if args.command in (None, "ui"):
