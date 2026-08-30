@@ -56,6 +56,11 @@ def _parser() -> argparse.ArgumentParser:
     fix = commands.add_parser("fix", help="Write a repaired copy")
     fix.add_argument("input", type=Path)
     fix.add_argument("--output", "-o", type=Path)
+    fix.add_argument(
+        "--report",
+        type=Path,
+        help="Write the repair evidence to a new JSON file",
+    )
     _add_scheme_options(fix)
     fix.add_argument(
         "--candidate",
@@ -188,7 +193,13 @@ def main(argv: list[str] | None = None) -> int:
             args.output,
             _format_options(args, parser),
         )
-    print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
+    payload = result.to_dict()
+    rendered = json.dumps(payload, ensure_ascii=False, indent=2)
+    if args.command == "fix" and args.report is not None:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        with args.report.open("x", encoding="utf-8", newline="\n") as stream:
+            stream.write(f"{rendered}\n")
+    print(rendered)
     return 0
 
 

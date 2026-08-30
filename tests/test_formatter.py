@@ -107,6 +107,17 @@ class FormatterTests(unittest.TestCase):
         self.assertEqual(_sha256(self.source), before_hash)
         self.assertNotEqual(report.input_sha256, report.output_sha256)
         self.assertFalse(report.skipped_candidate_ids)
+        self.assertEqual(len(report.applied_changes), 6)
+        self.assertFalse(report.skipped_changes)
+        numbering_change = next(
+            item for item in report.applied_changes if item["kind"] == "outline"
+        )
+        self.assertEqual(numbering_change["before"], "    一、          研究背景")
+        self.assertEqual(numbering_change["after"], "研究背景")
+        self.assertTrue(numbering_change["reason"])
+        self.assertEqual(report.summary["numbering_converted"], 5)
+        self.assertEqual(report.summary["indents_converted"], 1)
+        self.assertEqual(report.summary["tables_repaired"], 1)
         self.assertTrue(report.toc_added)
         self.assertTrue(report.pagination_added)
 

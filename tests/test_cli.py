@@ -51,6 +51,29 @@ class CliTests(unittest.TestCase):
         self.assertEqual(report["scheme"], "team-contract")
         self.assertEqual([item["level"] for item in report["candidates"]], [0, 1])
 
+        fixed = self.root / "contract-fixed.docx"
+        evidence = self.root / "contract-report.json"
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(
+                main(
+                    [
+                        "fix",
+                        str(source),
+                        "--scheme-file",
+                        str(custom),
+                        "--output",
+                        str(fixed),
+                        "--report",
+                        str(evidence),
+                    ]
+                ),
+                0,
+            )
+        repair = json.loads(evidence.read_text(encoding="utf-8"))
+        self.assertEqual(repair["summary"]["numbering_converted"], 2)
+        self.assertEqual(repair["applied_changes"][0]["before"], "I. Scope")
+        self.assertEqual(repair["applied_changes"][0]["after"], "Scope")
+
     def test_export_refuses_to_overwrite_existing_rule_pack(self) -> None:
         target = self.root / "existing.json"
         target.write_text("keep", encoding="utf-8")

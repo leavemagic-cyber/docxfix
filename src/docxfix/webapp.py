@@ -46,6 +46,7 @@ class SessionDocument:
     scheme: str
     output: Path | None = None
     custom_scheme: NumberingScheme | None = None
+    repair_report: dict[str, object] | None = None
 
 
 class SessionStore:
@@ -168,6 +169,8 @@ class RequestHandler(BaseHTTPRequestHandler):
         try:
             if route == "/api/schemes":
                 self._schemes()
+            elif route.startswith("/api/report/"):
+                self._download_report(unquote(route.removeprefix("/api/report/")))
             elif route.startswith("/api/download/"):
                 self._download(unquote(route.removeprefix("/api/download/")))
             elif route in STATIC_FILES:
@@ -332,10 +335,15 @@ class RequestHandler(BaseHTTPRequestHandler):
             ),
         )
         document.output = Path(report.output_path)
+        public_report = report.to_dict()
+        public_report["input_path"] = document.original_name
+        public_report["output_path"] = f"{Path(document.original_name).stem}-fixed.docx"
+        document.repair_report = public_report
         self._send_json(
             {
-                "report": report.to_dict(),
+                "report": public_report,
                 "downloadUrl": f"/api/download/{quote(token)}",
+                "reportUrl": f"/api/report/{quote(token)}",
             }
         )
 
@@ -348,6 +356,19 @@ class RequestHandler(BaseHTTPRequestHandler):
         self._send_bytes(
             document.output.read_bytes(),
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"},
+        )
+
+    def _download_report(self, token: str) -> None:
+        document = self.server.store.get(token)
+        if document.repair_report is None:
+            raise FileNotFoundError("No repair report is ready")
+        stem = Path(document.original_name).stem
+        filename = f"{stem}-docxfix-report.json"
+        content = json.dumps(document.repair_report, ensure_ascii=False, indent=2).encode("utf-8")
+        self._send_bytes(
+            content,
+            "application/json; charset=utf-8",
             headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"},
         )
 

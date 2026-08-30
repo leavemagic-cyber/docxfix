@@ -58,8 +58,11 @@ const translations = {
     step3Copy: "先保留原檔；不喜歡可直接丟掉新檔。",
     fixButton: "修好並下載副本",
     resultTitle: "副本已修好",
-    resultCopy: "下載已開始；原檔完全沒有動。",
+    resultCopy: "下載已開始；原檔完全沒有動，修復報告也已備妥。",
     downloadAgain: "再下載一次",
+    downloadReport: "下載修復報告",
+    repairSummary: ({ numbering, indents, tables }) =>
+      `原生題號 ${numbering} · 真正縮排 ${indents} · 表格 ${tables}`,
     trustLocal: "本機離線處理",
     trustCopy: "永遠另存新檔",
     trustNoAi: "不需要 AI 模型",
@@ -136,8 +139,11 @@ const translations = {
     step3Copy: "Keep the original and discard the copy if you do not like it.",
     fixButton: "Fix and download a copy",
     resultTitle: "Your copy is ready",
-    resultCopy: "The download started. The original was untouched.",
+    resultCopy: "The download started. The original was untouched, and the repair report is ready.",
     downloadAgain: "Download again",
+    downloadReport: "Download repair report",
+    repairSummary: ({ numbering, indents, tables }) =>
+      `Native numbering ${numbering} · real indents ${indents} · tables ${tables}`,
     trustLocal: "Local processing",
     trustCopy: "Always a new copy",
     trustNoAi: "No AI model required",
@@ -168,6 +174,7 @@ const state = {
   selectedPreset: "auto",
   selectedCandidates: new Set(),
   customScheme: null,
+  finalReport: null,
 };
 
 const byId = (id) => document.getElementById(id);
@@ -197,6 +204,7 @@ function applyLanguage() {
   byId("languageButton").textContent = state.language === "zh" ? "EN" : "繁中";
   renderSchemes();
   if (state.report) renderReport(false);
+  if (state.finalReport) renderRepairSummary();
 }
 
 function schemeName(id) {
@@ -383,6 +391,16 @@ function exportRulePack() {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+function renderRepairSummary() {
+  const summary = state.finalReport?.summary;
+  if (!summary) return;
+  byId("resultSummary").textContent = t("repairSummary", {
+    numbering: summary.numbering_converted,
+    indents: summary.indents_converted,
+    tables: summary.tables_repaired,
+  });
+}
+
 function paragraphLabel(item) {
   const clean = item.text.replace(/\s+/g, " ").trim();
   return clean.length > 72 ? `${clean.slice(0, 72)}…` : clean;
@@ -518,6 +536,7 @@ async function scanFile(file) {
   state.file = file;
   state.token = null;
   state.report = null;
+  state.finalReport = null;
   byId("fileName").textContent = file.name;
   setHidden(byId("dropZone"), true);
   setHidden(byId("fileSummary"), false);
@@ -659,7 +678,10 @@ async function fixDocument() {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
+    state.finalReport = result.report;
     byId("downloadAgain").href = result.downloadUrl;
+    byId("downloadReport").href = result.reportUrl;
+    renderRepairSummary();
     setHidden(byId("result"), false);
     setStatus("");
     window.location.assign(result.downloadUrl);

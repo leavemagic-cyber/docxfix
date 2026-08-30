@@ -115,6 +115,9 @@ class WebAppTests(unittest.TestCase):
             },
         )
         self.assertTrue(fixed["downloadUrl"].startswith("/api/download/"))
+        self.assertTrue(fixed["reportUrl"].startswith("/api/report/"))
+        self.assertEqual(fixed["report"]["input_path"], "sample.docx")
+        self.assertEqual(fixed["report"]["summary"]["numbering_converted"], 1)
         with urllib.request.urlopen(f"{self.base_url}{fixed['downloadUrl']}") as response:
             output = response.read()
             disposition = response.headers["Content-Disposition"]
@@ -126,6 +129,13 @@ class WebAppTests(unittest.TestCase):
         page_type = fixed_document.sections[0]._sectPr.find(qn("w:pgNumType"))
         self.assertEqual(page_type.get(qn("w:fmt")), "lowerRoman")
         self.assertEqual(hashlib.sha256(self.source.read_bytes()).hexdigest(), self.before_hash)
+
+        with urllib.request.urlopen(f"{self.base_url}{fixed['reportUrl']}") as response:
+            repair_report = json.loads(response.read())
+            report_disposition = response.headers["Content-Disposition"]
+        self.assertIn("sample-docxfix-report.json", report_disposition)
+        self.assertEqual(repair_report["output_path"], "sample-fixed.docx")
+        self.assertEqual(repair_report["applied_changes"][0]["status"], "applied")
 
     def test_validates_and_uses_custom_numbering_rule_pack(self) -> None:
         with urllib.request.urlopen(f"{self.base_url}/api/schemes") as response:

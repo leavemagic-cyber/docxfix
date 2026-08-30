@@ -90,9 +90,12 @@ class FormatReport:
     scheme: str
     applied_candidate_ids: tuple[str, ...]
     skipped_candidate_ids: tuple[str, ...]
+    applied_changes: tuple[dict[str, object], ...]
+    skipped_changes: tuple[dict[str, object], ...]
     table_repairs: tuple[dict[str, object], ...]
     toc_added: bool
     pagination_added: bool
+    summary: dict[str, object]
 
     def to_dict(self) -> dict[str, object]:
         return asdict(self)
@@ -160,6 +163,20 @@ def _selected(candidates: Iterable[Candidate], ids: frozenset[str] | None) -> li
     return [candidate for candidate in candidates if candidate.id in ids]
 
 
+def _change(candidate: Candidate, status: str, detail: str = "") -> dict[str, object]:
+    return {
+        "candidate_id": candidate.id,
+        "paragraph_index": candidate.paragraph_index,
+        "kind": candidate.kind,
+        "before": candidate.source_text,
+        "after": candidate.proposed_text,
+        "confidence": candidate.confidence,
+        "reason": candidate.reason,
+        "status": status,
+        "detail": detail,
+    }
+
+
 def _unique_output_path(input_path: Path) -> Path:
     candidate = input_path.with_name(f"{input_path.stem}-fixed.docx")
     counter = 2
@@ -215,30 +232,48 @@ def format_document(
 
     applied: list[str] = []
     skipped: list[str] = []
+    applied_changes: list[dict[str, object]] = []
+    skipped_changes: list[dict[str, object]] = []
     for candidate in selected:
         paragraph = paragraph_refs[candidate.paragraph_index]
         if paragraph.text != candidate.source_text:
             skipped.append(candidate.id)
+            skipped_changes.append(
+                _change(candidate, "skipped", "The paragraph changed after it was scanned.")
+            )
             continue
         if candidate.kind == "outline":
             if num_id is None or candidate.level is None:
                 skipped.append(candidate.id)
+                skipped_changes.append(
+                    _change(candidate, "skipped", "A valid numbering level was not available.")
+                )
                 continue
             if not remove_prefix_from_runs(paragraph, candidate.consumed_prefix):
                 skipped.append(candidate.id)
+                skipped_changes.append(
+                    _change(candidate, "skipped", "The exact typed marker no longer matched.")
+                )
                 continue
             apply_numbering(paragraph, num_id, candidate.level)
         elif candidate.kind == "outline_preserve":
             if candidate.level is None:
                 skipped.append(candidate.id)
+                skipped_changes.append(
+                    _change(candidate, "skipped", "A valid outline level was not available.")
+                )
                 continue
             set_outline_level(paragraph, min(candidate.level, 8))
         else:
             if not remove_prefix_from_runs(paragraph, candidate.consumed_prefix):
                 skipped.append(candidate.id)
+                skipped_changes.append(
+                    _change(candidate, "skipped", "The exact leading whitespace no longer matched.")
+                )
                 continue
             set_first_line_chars(paragraph)
         applied.append(candidate.id)
+        applied_changes.append(_change(candidate, "applied"))
 
     table_reports = (
         tuple(report.to_dict() for report in repair_tables(document, resolved.tables))
@@ -285,6 +320,15 @@ def format_document(
     finally:
         temporary.unlink(missing_ok=True)
 
+    summary: dict[str, object] = {
+        "numbering_converted": sum(item["kind"] == "outline" for item in applied_changes),
+        "indents_converted": sum(item["kind"] == "first_line_indent" for item in applied_changes),
+        "structure_preserved": sum(item["kind"] == "outline_preserve" for item in applied_changes),
+        "changes_skipped": len(skipped_changes),
+        "tables_repaired": len(table_reports),
+        "toc_added": resolved.toc is not None,
+        "pagination_added": resolved.pagination is not None,
+    }
     return FormatReport(
         input_path=str(source),
         output_path=str(target),
@@ -293,7 +337,10 @@ def format_document(
         scheme=detection.scheme,
         applied_candidate_ids=tuple(applied),
         skipped_candidate_ids=tuple(skipped),
+        applied_changes=tuple(applied_changes),
+        skipped_changes=tuple(skipped_changes),
         table_repairs=table_reports,
         toc_added=resolved.toc is not None,
         pagination_added=resolved.pagination is not None,
+        summary=summary,
     )
