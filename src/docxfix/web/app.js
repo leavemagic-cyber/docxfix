@@ -209,13 +209,16 @@ function applyLanguage() {
 
 function schemeName(id) {
   if (id === "none") return t("noNumbering");
-  if (id === "custom" || id === state.customScheme?.id) {
+  if (id === "custom") {
     if (!state.customScheme) return t("customRule");
     return state.language === "zh" ? state.customScheme.nameZh : state.customScheme.nameEn;
   }
   const scheme = state.schemes.find((item) => item.id === id);
-  if (!scheme) return id;
-  return state.language === "zh" ? scheme.nameZh : scheme.nameEn;
+  if (scheme) return state.language === "zh" ? scheme.nameZh : scheme.nameEn;
+  if (id === state.customScheme?.id) {
+    return state.language === "zh" ? state.customScheme.nameZh : state.customScheme.nameEn;
+  }
+  return id;
 }
 
 function selectedSchemeCopy() {
@@ -240,7 +243,8 @@ function renderSchemeSummary() {
         ? state.customScheme?.id
         : state.selectedPreset;
   const prefix = state.selectedPreset === "auto" ? `${t("automatic")}：` : "";
-  byId("activeSchemeName").textContent = `${prefix}${schemeName(resolved)}`;
+  const name = state.selectedPreset === "custom" ? schemeName("custom") : schemeName(resolved);
+  byId("activeSchemeName").textContent = `${prefix}${name}`;
   byId("activeSchemeCopy").textContent = selectedSchemeCopy();
   const expanded = !byId("schemeChooser").classList.contains("hidden");
   byId("toggleSchemes").setAttribute("aria-expanded", String(expanded));
