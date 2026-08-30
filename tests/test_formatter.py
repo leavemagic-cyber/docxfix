@@ -20,6 +20,7 @@ from docxfix.formatter import (
     format_document,
     scan_document,
 )
+from docxfix.schemes import get_scheme, scheme_from_dict
 from docxfix.sections import PageNumberOptions, ThesisPageNumberOptions
 from docxfix.tables import TableRepairOptions
 
@@ -78,6 +79,33 @@ class FormatterTests(unittest.TestCase):
         self.assertEqual(report.tables[0]["rows_preventing_split"], 41)
         self.assertEqual(report.tables[0]["exact_row_heights"], 41)
         self.assertTrue(report.tables[0]["may_block_pagination"])
+
+    def test_custom_english_rule_pack_builds_native_word_numbering(self) -> None:
+        source = self.root / "contract.docx"
+        document = Document()
+        for text in ("I. Scope", "A. Definitions", "1. Service", "a. Availability"):
+            document.add_paragraph(text)
+        document.save(source)
+        payload = get_scheme("en-legal").to_dict()
+        payload["id"] = "team-contract"
+
+        target = self.root / "contract-fixed.docx"
+        report = format_document(
+            source,
+            target,
+            FormatOptions(scheme=scheme_from_dict(payload)),
+        )
+
+        fixed = Document(target)
+        numbering_xml = fixed.part.numbering_part.element.xml
+        for number_format in ("upperRoman", "upperLetter", "decimal", "lowerLetter"):
+            self.assertIn(number_format, numbering_xml)
+        self.assertEqual(
+            [item.text for item in fixed.paragraphs],
+            ["Scope", "Definitions", "Service", "Availability"],
+        )
+        self.assertEqual(report.scheme, "team-contract")
+        self.assertEqual(report.summary["numbering_converted"], 4)
 
     def test_format_builds_new_copy_with_numbering_toc_pages_and_table_flow(self) -> None:
         before_hash = _sha256(self.source)
