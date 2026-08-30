@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from typing import Literal
 
-from docxfix.schemes import ZH_FINANCIAL, ZH_STEMS, NumberingScheme, get_scheme
+from docxfix.schemes import ZH_FINANCIAL, NumberingScheme, get_scheme
 
 Kind = Literal["outline", "outline_preserve", "first_line_indent"]
 
@@ -53,10 +53,6 @@ class _OutlineMatch:
     level: int
 
 
-_TW_SIGNAL = re.compile(
-    rf"^[ \t\u3000]*(?:[{ZH_FINANCIAL}]+、|[一二三四五六七八九十]+、|"
-    rf"[（(][一二三四五六七八九十]+[）)]|\d+、|[（(]\d+[）)]|[{ZH_STEMS}]、)"
-)
 _LEADING_LAYOUT_SPACE = re.compile(r"^(?P<prefix>[ \t\u3000]+)(?P<body>\S.*)$")
 _CJK_START = re.compile(r"^[\u3400-\u9fff]")
 _CJK_ANY = re.compile(r"[\u3400-\u9fff]")
