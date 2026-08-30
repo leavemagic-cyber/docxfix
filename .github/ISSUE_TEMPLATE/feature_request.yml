@@ -1,0 +1,30 @@
+name: Feature request / 功能建議
+description: Suggest one concrete Word layout repair / 建議一項具體的 Word 排版修復
+title: "[Feature] "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: pain
+    attributes:
+      label: What is painful today? / 現在最麻煩的是什麼？
+      description: Explain the manual workaround people use now.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What should one click produce? / 按一下後應該得到什麼？
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Public formatting rule or example / 公開格式依據或範例
+      description: Add an official or institution source when the request is about a standard.
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check / 範圍確認
+      options:
+        - label: This is layout repair, not rewriting document meaning. / 這是排版修復，不是改寫內容。
+          required: true

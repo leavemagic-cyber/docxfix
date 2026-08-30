@@ -1,52 +1,85 @@
 # DocxFix handoff
 
-Updated: 2026-08-30
+Updated: 2026-08-31
 
 ## Objective
 
-Build and publish a lightweight, bilingual `.docx` layout fixer whose default
-Traditional Chinese outline is `一、 → （一） → 1、 → （1） → 甲、`.
+Build and publish a lightweight, bilingual `.docx` layout fixer for people who
+used spaces and manually typed numbers to make Word look aligned. The product
+must be obvious to use, deterministic, local-only, and always write a new copy.
 
-The first public slice covers four recurring Word pain points:
+Auto detection is a convenience, never a lock-in. Both numbering and page
+numbers must always retain visible user choices.
 
-1. Real multilevel numbering for Taiwan thesis, official-document, general,
-   decimal, and statute/article layouts.
-2. Optional TOC plus cover/front-matter/body page-number separation.
-3. Statute articles: `第1條 → 項（unnumbered）→ 一、 → （一） → 1、`, while
-   preserving inserted article labels such as `第1-1條`.
-4. Table pagination repair: natural cross-page flow, repeated header rows, and
-   an explicit keep-row-together choice.
+## Implemented product slice
 
-## Product boundary
+- Three-step Traditional Chinese and English local browser interface.
+- Numbering choices: Auto, Keep current numbering, Taiwan thesis, Taiwan
+  official document, Traditional Chinese general, Taiwan statute, and decimal.
+- Official Taiwan public-document preset corrected to the Executive Yuan's
+  four levels: `一、 → (一) → １、 → (１)`.
+- Taiwan statute structure: `第1條 → 項（unnumbered）→ 一、 → （一） → １、`.
+  Inserted or nonsequential article labels such as `第1-1條` are preserved.
+- Clear spacebar alignment before and after a manual marker is removed when the
+  marker is converted to real Word numbering.
+- Clear Chinese fake first-line indents are converted to paragraph settings;
+  ambiguous whitespace remains review-only and interior spaces are untouched.
+- Optional Word TOC structure.
+- Page-number choices: preserve, one continuous sequence, or custom
+  cover/front-matter/body sections. Roman/Arabic style and starting values are
+  user-selectable.
+- Table pagination repair: natural cross-page flow, repeated header rows, and
+  removal of exact-height and keep-together traps.
+- Source hashes, atomic output, OOXML ZIP validation, and reopen validation.
+- Windows one-file build and release workflows.
+
+## Product and safety boundaries
 
 - Layout only; never rewrite document meaning.
-- Original file is never overwritten.
-- Core formatting is deterministic and offline; no model download.
-- Traditional Chinese one-click flow is the default; English is also supported.
-- Ambiguous paragraphs stay unchanged unless the user explicitly selects them.
-- Tables that merely look similar are never merged without confirmation.
-- Non-sequential and inserted statute article labels are preserved, not blindly
-  renumbered.
+- Source file is never overwritten.
+- No cloud service, AI model, telemetry, or user document in the repository.
+- Server binds only to `127.0.0.1` or `localhost`, rejects foreign Host/Origin
+  requests, and deletes temporary sessions on shutdown.
+- Automatic pagination currently accepts only a one-section source and rejects
+  odd/even footer layouts rather than partially changing them. Split pagination
+  also rejects footer images or hyperlinks until relationships can be copied
+  safely.
+- Normal paragraphs and tables are in scope; text boxes are not.
+- ODT is deferred until the Word path is stable. PPTX requires a separate
+  engine and is intentionally not represented as a checkbox.
 
-## Current state
+## Current verification
 
-- Core scan/format API and CLI implemented.
-- Presets implemented for Taiwan thesis, official documents, general Traditional
-  Chinese, statutes, and decimal outlines.
-- TOC fields, three-section thesis pagination, safe first-line indentation, and
-  table-pagination repair implemented.
-- Ten synthetic behavior tests pass; Ruff and package builds pass.
-- No user documents have been opened or used for testing.
-- Local UI, rendered DOCX QA, release assets, and public repository remain
-  pending.
+- `uv run ruff check .` — PASS.
+- `uv run ruff format --check .` — PASS.
+- `uv run pytest -q` — 18 synthetic behavior tests passed.
+- `node --check src/docxfix/web/app.js` — PASS.
+- `uv build` — source distribution and wheel built; the wheel contains the
+  three web assets and `docxfix/__main__.py`.
+- Browser end-to-end test — upload, custom numbering choice, continuous and
+  split pagination controls, repair, and download passed; console errors were
+  empty and automated accessibility scan returned zero violations.
+- A custom split-page run produced OOXML page settings
+  `[(None, None), ('upperRoman', '2'), ('decimal', '7')]`.
+- Microsoft Word 16 exported the synthetic repaired fixture to a seven-page
+  PDF. Visual inspection showed an unnumbered cover, Roman front matter,
+  restarted Arabic body numbers, working TOC content, and repeated table
+  headers across pages.
+- Microsoft Word 16 separately rendered the corrected official-document preset;
+  visual inspection confirmed `一、 → (一) → １、 → (１)` and showed that an
+  unrelated `甲、` marker remained untouched.
+- The packaged Windows app passed upload → scan → continuous lower-Roman page
+  numbering from 3 → table repair → download → ZIP validation. The smoke test
+  also verified the exact public-document preset and unchanged source hash.
+- The document-skill LibreOffice renderer was unavailable on this machine; that
+  path is UNVERIFIED and is not counted as a pass.
 
-## Verified commands
+## Release state
 
-- `python -m unittest discover -s tests -v` — 10 tests passed.
-- `ruff check .` and `ruff format --check .` — passed.
-- `uv build` — source distribution and wheel built.
-
-## Verification boundary
-
-Synthetic `.docx` fixtures will be used for automated tests. Microsoft Word and
-LibreOffice rendering, if available, must be reported separately from OOXML tests.
+- GitHub repository creation, final tag, Actions run, and public release asset
+  remain pending at this checkpoint.
+- Before tagging, rebuild `dist/DocxFix-windows-x64.exe` with
+  `./scripts/build_windows.ps1`; the script performs packaged upload → scan →
+  repair → download → ZIP validation and checks the source hash is unchanged.
+- After the release workflow succeeds, verify the public repository, release
+  asset, checksum, description, topics, and private vulnerability reporting.

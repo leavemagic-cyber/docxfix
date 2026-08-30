@@ -1,0 +1,43 @@
+name: Bug report / 錯誤回報
+description: Report a reproducible formatting or app problem / 回報可重現的排版或程式問題
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not upload a private document. Recreate the problem with synthetic text if possible.
+        請勿上傳私人文件；盡量用虛構內容重現問題。
+  - type: input
+    id: version
+    attributes:
+      label: DocxFix version / 版本
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and Word version / 作業系統與 Word 版本
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / 重現步驟
+      placeholder: What did you select, and what happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result / 預期結果
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check / 隱私確認
+      options:
+        - label: I removed personal and confidential information. / 我已移除個資與機密內容。
+          required: true
