@@ -267,7 +267,7 @@ function renderSchemes() {
       ? [
           {
             id: "custom",
-            name: schemeName("custom"),
+            name: `${t("customRule")} · ${schemeName("custom")}`,
             description:
               state.language === "zh"
                 ? state.customScheme.descriptionZh
@@ -277,7 +277,10 @@ function renderSchemes() {
         ]
       : []),
     ...state.schemes
-      .filter((item) => item.id !== "tw-thesis-extended")
+      .filter(
+        (item) =>
+          item.id !== "tw-thesis-extended" && item.id !== state.customScheme?.id,
+      )
       .map((item) => ({
         id: item.id,
         name: state.language === "zh" ? item.nameZh : item.nameEn,
