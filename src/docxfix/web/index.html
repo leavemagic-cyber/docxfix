@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="One-click local Word layout repair.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23087f70'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Arial' font-size='34' font-weight='700' fill='white'%3ED%3C/text%3E%3C/svg%3E">
+    <title>DocxFix</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="DocxFix home">
+        <span class="brand-mark">D</span>
+        <span>DocxFix</span>
+      </a>
+      <div class="top-actions">
+        <span class="local-pill" data-i18n="localOnly">只在你的電腦處理</span>
+        <button id="languageButton" class="language-button" type="button">EN</button>
+        <button id="closeButton" class="close-button" type="button" data-i18n="closeApp">關閉</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="eyebrow" data-i18n="eyebrow">WORD 排版救援</p>
+        <h1 data-i18n="heroTitle">把亂掉的 Word，三步修好。</h1>
+        <p class="hero-copy" data-i18n="heroCopy">
+          題號、空白對齊、目錄、頁碼、跨頁表格一次整理；不改內容、不上傳、永遠另存新檔。
+        </p>
+      </section>
+
+      <section class="app-shell" aria-live="polite">
+        <div class="step-heading">
+          <span class="step-number">1</span>
+          <div>
+            <h2 data-i18n="step1Title">放入 Word 檔</h2>
+            <p data-i18n="step1Copy">只接受 .docx，檔案不會離開這台電腦。</p>
+          </div>
+        </div>
+
+        <input id="fileInput" type="file" accept=".docx" hidden>
+        <button id="dropZone" class="drop-zone" type="button">
+          <span class="drop-icon" aria-hidden="true">＋</span>
+          <strong data-i18n="dropTitle">拖進來，或點這裡選檔</strong>
+          <span data-i18n="dropHint">最大 50 MB · 原檔不會被覆寫</span>
+        </button>
+
+        <div id="fileSummary" class="file-summary hidden">
+          <div class="file-badge">W</div>
+          <div class="file-info">
+            <strong id="fileName"></strong>
+            <span id="scanSummary"></span>
+          </div>
+          <button id="changeFile" class="text-button" type="button" data-i18n="changeFile">
+            換一個
+          </button>
+        </div>
+
+        <div id="workspace" class="workspace hidden">
+          <div class="divider"></div>
+          <div class="step-heading">
+            <span class="step-number">2</span>
+            <div>
+              <h2 data-i18n="step2Title">確認一下怎麼修</h2>
+              <p data-i18n="step2Copy">已選好最符合的題號；通常直接按最下面的按鈕就可以。</p>
+            </div>
+          </div>
+
+          <div class="rule-summary">
+            <div class="rule-copy">
+              <span data-i18n="ruleLabel">題號規則</span>
+              <strong id="activeSchemeName"></strong>
+              <small id="activeSchemeCopy"></small>
+            </div>
+            <button id="toggleSchemes" class="outline-button" type="button" data-i18n="changeRule" aria-controls="schemeChooser" aria-expanded="false">
+              更換題號
+            </button>
+          </div>
+          <div id="schemeChooser" class="scheme-chooser hidden">
+            <div id="schemeCards" class="scheme-cards" role="radiogroup"></div>
+          </div>
+
+          <div class="option-list">
+            <label class="option-row" for="tocToggle">
+              <span class="option-copy">
+                <strong data-i18n="tocTitle">自動建立目錄</strong>
+                <span data-i18n="tocCopy">使用真正的標題層級，之後可在 Word 更新。</span>
+              </span>
+              <input id="tocToggle" class="switch" type="checkbox">
+            </label>
+
+            <div class="option-row option-row-block">
+              <span class="option-copy">
+                <strong data-i18n="pageTitle">頁碼怎麼處理？</strong>
+                <span data-i18n="pageCopy">預設不改；也可全文連續，或自己分封面、前置頁與本文。</span>
+              </span>
+              <div class="segmented" role="radiogroup" aria-label="Page numbering">
+                <label>
+                  <input type="radio" name="pageMode" value="preserve" checked>
+                  <span data-i18n="pagePreserve">不要改</span>
+                </label>
+                <label>
+                  <input type="radio" name="pageMode" value="continuous">
+                  <span data-i18n="pageContinuous">全文連續</span>
+                </label>
+                <label>
+                  <input type="radio" name="pageMode" value="split">
+                  <span data-i18n="pageSplit">分段自選</span>
+                </label>
+              </div>
+            </div>
+
+            <label id="tableOption" class="option-row hidden" for="tableToggle">
+              <span class="option-copy">
+                <strong data-i18n="tableTitle">修好表格跨頁</strong>
+                <span id="tableCopy" data-i18n="tableCopy">讓表格自然接到下一頁，並重複表頭。</span>
+              </span>
+              <input id="tableToggle" class="switch" type="checkbox">
+            </label>
+          </div>
+
+          <div id="continuousPanel" class="page-settings hidden">
+            <label class="field">
+              <span data-i18n="pageFormat">頁碼樣式</span>
+              <select id="continuousFormat">
+                <option value="decimal" data-i18n="decimalNumbers">1, 2, 3</option>
+                <option value="lowerRoman" data-i18n="lowerRomanNumbers">i, ii, iii</option>
+                <option value="upperRoman" data-i18n="upperRomanNumbers">I, II, III</option>
+              </select>
+            </label>
+            <label class="field">
+              <span data-i18n="numberStarts">從幾開始</span>
+              <input id="continuousStart" type="number" min="1" max="999" value="1">
+            </label>
+          </div>
+
+          <div id="boundaryPanel" class="boundary-panel hidden">
+            <label id="frontField" class="field hidden">
+              <span data-i18n="frontStarts">前置頁從這裡開始</span>
+              <select id="frontSelect"></select>
+            </label>
+            <label class="field">
+              <span id="bodyStartsLabel" data-i18n="bodyStarts">本文從這裡開始</span>
+              <select id="bodySelect"></select>
+            </label>
+            <div id="splitSettings" class="split-settings hidden">
+              <label class="field">
+                <span data-i18n="frontFormat">前置頁樣式</span>
+                <select id="frontFormat">
+                  <option value="lowerRoman" data-i18n="lowerRomanNumbers">i, ii, iii</option>
+                  <option value="upperRoman" data-i18n="upperRomanNumbers">I, II, III</option>
+                  <option value="decimal" data-i18n="decimalNumbers">1, 2, 3</option>
+                </select>
+              </label>
+              <label class="field">
+                <span data-i18n="frontNumberStarts">前置頁從幾開始</span>
+                <input id="frontNumberStart" type="number" min="1" max="999" value="1">
+              </label>
+              <label class="field">
+                <span data-i18n="bodyFormat">本文頁碼樣式</span>
+                <select id="bodyFormat">
+                  <option value="decimal" data-i18n="decimalNumbers">1, 2, 3</option>
+                  <option value="lowerRoman" data-i18n="lowerRomanNumbers">i, ii, iii</option>
+                  <option value="upperRoman" data-i18n="upperRomanNumbers">I, II, III</option>
+                </select>
+              </label>
+              <label class="field">
+                <span data-i18n="bodyNumberStarts">本文從幾開始</span>
+                <input id="bodyNumberStart" type="number" min="1" max="999" value="1">
+              </label>
+            </div>
+            <p class="field-help" data-i18n="boundaryHelp">
+              不用懂分節符號，只要看段落文字選位置。
+            </p>
+          </div>
+
+          <details class="review-panel">
+            <summary>
+              <span data-i18n="reviewTitle">檢查將修改的內容</span>
+              <span id="candidateCount" class="count-pill"></span>
+            </summary>
+            <div id="candidateList" class="candidate-list"></div>
+            <div id="tableAdvanced" class="advanced-row hidden">
+              <label class="field compact-field">
+                <span data-i18n="rowPolicy">一列遇到換頁時</span>
+                <select id="rowPolicySelect">
+                  <option value="allow_split" data-i18n="allowSplit">內容太長才拆開</option>
+                  <option value="keep_together" data-i18n="keepTogether">整列移到下一頁</option>
+                </select>
+              </label>
+              <label class="check-line">
+                <input id="repeatHeaderToggle" type="checkbox" checked>
+                <span data-i18n="repeatHeader">每頁重複第一列表頭</span>
+              </label>
+            </div>
+          </details>
+
+          <div class="divider"></div>
+          <div class="step-heading compact-step">
+            <span class="step-number">3</span>
+            <div>
+              <h2 data-i18n="step3Title">下載修好的副本</h2>
+              <p data-i18n="step3Copy">先保留原檔；不喜歡可直接丟掉新檔。</p>
+            </div>
+          </div>
+
+          <button id="fixButton" class="primary-button" type="button">
+            <span data-i18n="fixButton">修好並下載副本</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+
+        <div id="status" class="status hidden" role="status"></div>
+        <div id="result" class="result hidden">
+          <span class="result-check" aria-hidden="true">✓</span>
+          <div>
+            <strong data-i18n="resultTitle">副本已修好</strong>
+            <p data-i18n="resultCopy">下載已開始；原檔完全沒有動。</p>
+          </div>
+          <a id="downloadAgain" class="secondary-button" href="#" data-i18n="downloadAgain">
+            再下載一次
+          </a>
+        </div>
+      </section>
+
+      <section class="trust-row" aria-label="Safety">
+        <span data-i18n="trustLocal">本機離線處理</span>
+        <span data-i18n="trustCopy">永遠另存新檔</span>
+        <span data-i18n="trustNoAi">不需要 AI 模型</span>
+      </section>
+    </main>
+
+    <footer>
+      <span>DocxFix</span>
+      <span data-i18n="footerCopy">讓 Word 排版不再靠空白鍵。</span>
+    </footer>
+  </body>
+</html>
