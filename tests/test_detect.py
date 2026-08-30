@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+import unittest
+
+from docxfix.detect import ParagraphSnapshot, detect_candidates
+from docxfix.schemes import get_scheme, list_schemes
+
+
+class SchemeTests(unittest.TestCase):
+    def test_required_presets_are_present(self) -> None:
+        ids = {scheme.id for scheme in list_schemes()}
+        self.assertTrue(
+            {"tw-thesis", "tw-thesis-extended", "tw-public", "tw-common", "tw-law", "decimal"}
+            <= ids
+        )
+
+    def test_taiwan_presets_have_expected_previews(self) -> None:
+        self.assertEqual(get_scheme("tw-thesis").preview, "壹、 → 一、 → （一） → 1. → （1）")
+        self.assertEqual(get_scheme("tw-public").preview, "一、 → (一) → 1、 → (1) → 甲、")
+        self.assertEqual(get_scheme("tw-common").preview, "一、 → （一） → 1、 → （1） → 甲、")
+        self.assertEqual(get_scheme("tw-law").preview, "第1條 → 一、 → （一） → 1、")
+
+
+class DetectionTests(unittest.TestCase):
+    def test_auto_detects_thesis_and_levels(self) -> None:
+        result = detect_candidates(
+            [
+                ParagraphSnapshot("壹、 研究背景"),
+                ParagraphSnapshot("一、 問題意識"),
+                ParagraphSnapshot("（一） 研究問題"),
+                ParagraphSnapshot("1. 第一項"),
+                ParagraphSnapshot("（1） 細節"),
+            ]
+        )
+        self.assertEqual(result.scheme, "tw-thesis")
+        self.assertEqual([item.level for item in result.candidates], [0, 1, 2, 3, 4])
+        self.assertTrue(all(item.selected_by_default for item in result.candidates))
+
+    def test_sequential_articles_are_safe_for_live_numbering(self) -> None:
+        result = detect_candidates(
+            [
+                ParagraphSnapshot("第1條 立法目的"),
+                ParagraphSnapshot("一、 適用範圍"),
+                ParagraphSnapshot("（一） 中央機關"),
+                ParagraphSnapshot("1、 第一細目"),
+                ParagraphSnapshot("第2條 主管機關"),
+            ]
+        )
+        self.assertEqual(result.scheme, "tw-law")
+        articles = [item for item in result.candidates if item.source_text.startswith("第")]
+        self.assertEqual([item.kind for item in articles], ["outline", "outline"])
+
+    def test_inserted_or_nonsequential_articles_are_preserved(self) -> None:
+        result = detect_candidates(
+            [
+                ParagraphSnapshot("第1條 立法目的"),
+                ParagraphSnapshot("第1-1條 特別規定"),
+                ParagraphSnapshot("第3條 主管機關"),
+            ]
+        )
+        self.assertEqual(result.scheme, "tw-law")
+        self.assertEqual(
+            [item.kind for item in result.candidates],
+            ["outline_preserve", "outline_preserve", "outline_preserve"],
+        )
+        self.assertEqual(
+            [item.proposed_text for item in result.candidates],
+            ["第1條 立法目的", "第1-1條 特別規定", "第3條 主管機關"],
+        )
+
+    def test_law_divisions_are_exposed_without_rewriting_text(self) -> None:
+        result = detect_candidates(
+            [ParagraphSnapshot("第一章 總則"), ParagraphSnapshot("第1條 目的")],
+            scheme="tw-law",
+        )
+        self.assertEqual(result.candidates[0].kind, "outline_preserve")
+        self.assertEqual(result.candidates[0].source_text, result.candidates[0].proposed_text)
+
+    def test_two_fullwidth_spaces_become_real_first_line_indent(self) -> None:
+        result = detect_candidates(
+            [ParagraphSnapshot("　　這是一段足夠長的正文，用來確認首行縮排偵測。")],
+            scheme="tw-common",
+        )
+        self.assertEqual(len(result.candidates), 1)
+        candidate = result.candidates[0]
+        self.assertEqual(candidate.kind, "first_line_indent")
+        self.assertEqual(candidate.proposed_text, "這是一段足夠長的正文，用來確認首行縮排偵測。")
+        self.assertTrue(candidate.selected_by_default)
+
+
+if __name__ == "__main__":
+    unittest.main()

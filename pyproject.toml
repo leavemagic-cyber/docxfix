@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "docxfix"
+version = "0.1.0"
+description = "One-click, reversible layout cleanup for messy Word documents."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "leavemagic-cyber" }]
+keywords = ["docx", "word", "formatting", "traditional-chinese", "ooxml"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+]
+dependencies = ["python-docx==1.2.0"]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.4,<10",
+  "pytest-cov>=6,<8",
+  "ruff>=0.12,<1",
+]
+
+[project.scripts]
+docxfix = "docxfix.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/leavemagic-cyber/docxfix"
+Issues = "https://github.com/leavemagic-cyber/docxfix/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/docxfix"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
