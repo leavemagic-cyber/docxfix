@@ -14,6 +14,8 @@ numbers must always retain visible user choices.
 ## Implemented product slice
 
 - Three-step Traditional Chinese and English local browser interface.
+- Modern responsive visual system with a dedicated DocxFix icon shared by the
+  page, favicon, closed screen, and Windows executable.
 - Numbering choices: Auto, Keep current numbering, Taiwan thesis, Taiwan
   official document, Traditional Chinese general, Taiwan statute, and decimal.
 - Official Taiwan public-document preset corrected to the Executive Yuan's
@@ -54,11 +56,16 @@ numbers must always retain visible user choices.
 - `uv run ruff format --check .` — PASS.
 - `uv run pytest -q` — 18 synthetic behavior tests passed.
 - `node --check src/docxfix/web/app.js` — PASS.
-- `uv build` — source distribution and wheel built; the wheel contains the
-  three web assets and `docxfix/__main__.py`.
-- Browser end-to-end test — upload, custom numbering choice, continuous and
-  split pagination controls, repair, and download passed; console errors were
-  empty and automated accessibility scan returned zero violations.
+- `uv build` — source distribution and wheel built; the wheel contains both
+  icon files, all three web assets, and `docxfix/__main__.py`.
+- Browser visual checks covered the default desktop viewport and a 390 px
+  mobile viewport. The loaded settings workspace, custom split-page controls,
+  and primary action had zero horizontal overflow; console errors were empty.
+- The v0.1.0 browser end-to-end baseline covered upload, custom numbering,
+  continuous and split pagination, repair, and download; its automated
+  accessibility scan returned zero violations. The v0.1.1 visual slice reran
+  upload and settings interactions with empty console errors, but did not rerun
+  that full automated accessibility scan.
 - A custom split-page run produced OOXML page settings
   `[(None, None), ('upperRoman', '2'), ('decimal', '7')]`.
 - Microsoft Word 16 exported the synthetic repaired fixture to a seven-page
@@ -71,22 +78,25 @@ numbers must always retain visible user choices.
 - The packaged Windows app passed upload → scan → continuous lower-Roman page
   numbering from 3 → table repair → download → ZIP validation. The smoke test
   also verified the exact public-document preset and unchanged source hash.
+- The packaged executable exposed the new icon through its Windows PE resource;
+  extraction returned the expected 32 px DocxFix icon, and the source ICO
+  contains 16, 24, 32, 48, 64, 128, and 256 px sizes.
 - The document-skill LibreOffice renderer was unavailable on this machine; that
   path is UNVERIFIED and is not counted as a pass.
 
 ## Release state
 
 - Public repository: <https://github.com/leavemagic-cyber/docxfix>
-- Release: <https://github.com/leavemagic-cyber/docxfix/releases/tag/v0.1.0>
-- Tag `v0.1.0` points to commit `e35c83bc66788142ce78707894ddd85fcf9e430d`.
-- Main CI run `33321713085` and tag CI run `33321757801` passed on Windows and
-  Ubuntu with Python 3.11 and 3.13.
-- Release run `33321757785` rebuilt and smoke-tested the Windows app before
-  publishing `DocxFix-windows-x64.exe` (14,509,585 bytes) and
+- Current release: <https://github.com/leavemagic-cyber/docxfix/releases/tag/v0.1.1>
+- Tag `v0.1.1` points to commit `5b633a47edcc954904c784c10dc02847358c3185`.
+- Main CI run `33323323050` and tag CI run `33323377216` passed on Windows
+  and Ubuntu with Python 3.11 and 3.13.
+- Release run `33323377208` rebuilt and smoke-tested the Windows app before
+  publishing `DocxFix-windows-x64.exe` (14,694,921 bytes) and
   `SHA256SUMS.txt`.
 - Executable SHA-256:
-  `d434e9be2b852c9e63b68fd9e72fbdb9f23858a93c42a6b7f20ebca5b86337f2`.
-  The downloaded checksum text was compared with GitHub's executable asset
-  digest and matched.
+  `23f306b49c545a50c6e03c45c44f63b872ab2dbfad4df8f6e759c464ed770b09`.
+  The public release was downloaded again; its checksum matched, and the
+  downloaded executable exposed the expected 32 px DocxFix icon.
 - Repository is public with Issues and Discussions enabled, wiki disabled,
   relevant topics applied, and private vulnerability reporting enabled.
