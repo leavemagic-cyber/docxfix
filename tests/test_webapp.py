@@ -31,6 +31,132 @@ def _fixture(path: Path) -> None:
 
 
 class WebAppTests(unittest.TestCase):
+    def test_editor_is_default_home_and_all_assets_are_local(self) -> None:
+        for route, expected in (
+            ("/", "改這一段"),
+            ("/editor.js", "/api/editor/preview"),
+            ("/editor.css", ".work-grid"),
+        ):
+            with urllib.request.urlopen(f"{self.base_url}{route}") as response:
+                content = response.read().decode("utf-8")
+                self.assertIn(expected, content)
+                self.assertIn("default-src 'self'", response.headers["Content-Security-Policy"])
+
+    def test_editor_preview_save_and_download_both_formats(self) -> None:
+        from test_editing import docx_fixture, odt_fixture
+
+        from docxfix.editing import PackageEditor
+
+        for suffix, fixture in (("docx", docx_fixture), ("odt", odt_fixture)):
+            source = self.root / f"editable.{suffix}"
+            fixture(source)
+            request = urllib.request.Request(
+                f"{self.base_url}/api/editor/open?filename=editable.{suffix}&target=moda",
+                data=source.read_bytes(),
+                method="POST",
+            )
+            with urllib.request.urlopen(request) as response:
+                opened = json.loads(response.read())
+            self.assertEqual(opened["report"]["kind"], suffix)
+            self.assertEqual(opened["report"]["compatibility"]["target"], "moda")
+            payload = {
+                "token": opened["token"],
+                "target": "moda",
+                "operations": [
+                    {
+                        "ids": ["1"],
+                        "level": 4,
+                        "counter": "restart",
+                        "marker": {"format": "lowerLetter", "template": "{n}."},
+                    },
+                ],
+            }
+            preview, _ = self._json_request("/api/editor/preview", payload)
+            self.assertEqual(preview["report"]["paragraphs"][1]["marker"], "a.")
+            self.assertEqual(preview["report"]["paragraphs"][1]["level"], 4)
+            self.assertIsNone(self.server.store.get(opened["token"]).output)
+            with self.assertRaises(urllib.error.HTTPError) as stale:
+                self._json_request("/api/editor/save", {**payload, "previewHash": "stale"})
+            self.assertEqual(stale.exception.code, 400)
+            saved, _ = self._json_request(
+                "/api/editor/save",
+                {
+                    **payload,
+                    "previewHash": preview["previewHash"],
+                },
+            )
+            with urllib.request.urlopen(self.base_url + saved["downloadUrl"]) as response:
+                output = self.root / f"edited.{suffix}"
+                output.write_bytes(response.read())
+                self.assertIn(f"editable-fixed.{suffix}", response.headers["Content-Disposition"])
+            self.assertEqual(PackageEditor(output).paragraphs()[1]["marker"], "a.")
+            with urllib.request.urlopen(self.base_url + saved["reportUrl"]) as response:
+                report = json.loads(response.read())
+                self.assertFalse(report["integrity"]["render_verified"])
+                self.assertTrue(report["integrity"]["preserved_parts"])
+            undo, _ = self._json_request(
+                "/api/editor/preview",
+                {
+                    "token": opened["token"],
+                    "operations": [],
+                    "target": "word",
+                },
+            )
+            self.assertEqual(undo["report"]["paragraphs"], opened["report"]["paragraphs"])
+
+    def test_editor_previews_link_changes_even_when_visible_numbers_stay_the_same(self) -> None:
+        from test_editing import docx_fixture, odt_fixture
+
+        from docxfix.editing import PackageEditor
+
+        for suffix, fixture in (("docx", docx_fixture), ("odt", odt_fixture)):
+            source = self.root / f"independent.{suffix}"
+            fixture(source)
+            editor = PackageEditor(source)
+            editor.apply(
+                [
+                    {
+                        "ids": ["0", "1"],
+                        "level": 1,
+                        "counter": "restart",
+                        "marker": {"format": "decimal", "template": "{n}."},
+                    },
+                    {"ids": ["1"], "counter": "start", "start": 2},
+                ]
+            )
+            independent = self.root / f"ready.{suffix}"
+            editor.save(independent)
+            request = urllib.request.Request(
+                f"{self.base_url}/api/editor/open?filename=independent.{suffix}",
+                data=independent.read_bytes(),
+                method="POST",
+            )
+            with urllib.request.urlopen(request) as response:
+                opened = json.loads(response.read())
+            preview, _ = self._json_request(
+                "/api/editor/preview",
+                {
+                    "token": opened["token"],
+                    "operations": [{"ids": ["1"], "counter": "link", "continue_from": "0"}],
+                },
+            )
+            changed = next(item for item in preview["changes"] if item["id"] == "1")
+            self.assertEqual(changed["before"]["marker"], "2.")
+            self.assertEqual(changed["after"]["marker"], "2.")
+            self.assertNotEqual(changed["before"]["group"], changed["after"]["group"])
+            self.assertEqual(preview["report"]["paragraphs"][0]["group"], changed["after"]["group"])
+
+    def test_editor_malformed_upload_returns_error_and_removes_temporary_file(self) -> None:
+        request = urllib.request.Request(
+            f"{self.base_url}/api/editor/open?filename=broken.odt",
+            data=b"not an odt",
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as invalid:
+            urllib.request.urlopen(request)
+        self.assertEqual(invalid.exception.code, 400)
+        self.assertEqual(list(self.server.store.root.iterdir()), [])
+
     def test_server_refuses_non_loopback_bind(self) -> None:
         with self.assertRaisesRegex(ValueError, "only binds"):
             run_server("0.0.0.0", open_browser=False)
@@ -67,7 +193,7 @@ class WebAppTests(unittest.TestCase):
             return json.loads(response.read()), dict(response.headers)
 
     def test_home_and_end_to_end_local_api(self) -> None:
-        with urllib.request.urlopen(f"{self.base_url}/") as response:
+        with urllib.request.urlopen(f"{self.base_url}/repair") as response:
             html = response.read().decode("utf-8")
             self.assertIn("把土法排版，修回真正的 Word 結構", html)
             self.assertIn('id="toggleSchemes"', html)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 import sys
@@ -14,7 +15,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
+from zipfile import BadZipFile
 
+from lxml.etree import XMLSyntaxError
+
+from docxfix.editing import PackageEditor
 from docxfix.formatter import (
     ContinuousPaginationOptions,
     FormatOptions,
@@ -30,7 +35,11 @@ from docxfix.tables import TableRepairOptions
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_JSON_BYTES = 1024 * 1024
 STATIC_FILES = {
-    "/": ("web/index.html", "text/html; charset=utf-8"),
+    "/": ("web/editor.html", "text/html; charset=utf-8"),
+    "/editor": ("web/editor.html", "text/html; charset=utf-8"),
+    "/editor.js": ("web/editor.js", "text/javascript; charset=utf-8"),
+    "/editor.css": ("web/editor.css", "text/css; charset=utf-8"),
+    "/repair": ("web/index.html", "text/html; charset=utf-8"),
     "/index.html": ("web/index.html", "text/html; charset=utf-8"),
     "/app.js": ("web/app.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("web/styles.css", "text/css; charset=utf-8"),
@@ -75,6 +84,26 @@ class SessionStore:
         if document is None:
             raise KeyError("This local session has expired")
         return document
+
+    def add_editor(self, content: bytes, filename: str, target: str):
+        safe_name = Path(filename).name
+        suffix = Path(safe_name).suffix.lower()
+        if suffix not in {".docx", ".odt"}:
+            raise ValueError("Choose a .docx or .odt file")
+        token = secrets.token_urlsafe(24)
+        folder = self.root / token
+        folder.mkdir()
+        source = folder / ("source" + suffix)
+        try:
+            source.write_bytes(content)
+            report = PackageEditor(source).snapshot(target)
+        except Exception:
+            source.unlink(missing_ok=True)
+            folder.rmdir()
+            raise
+        with self.lock:
+            self.documents[token] = SessionDocument(source, safe_name, "editor")
+        return token, report
 
 
 class DocxFixServer(ThreadingHTTPServer):
@@ -196,13 +225,31 @@ class RequestHandler(BaseHTTPRequestHandler):
                 self._validate_scheme(self._read_json())
             elif route.path == "/api/fix":
                 self._fix(self._read_json())
+            elif route.path == "/api/editor/open":
+                query = parse_qs(route.query)
+                token, report = self.server.store.add_editor(
+                    self._read_body(MAX_UPLOAD_BYTES),
+                    query.get("filename", ["document.docx"])[0],
+                    query.get("target", ["word"])[0],
+                )
+                self._send_json({"token": token, "report": report})
+            elif route.path in {"/api/editor/preview", "/api/editor/save"}:
+                self._edit(self._read_json(), save=route.path.endswith("/save"))
             elif route.path == "/api/shutdown":
                 self._shutdown(self._read_json())
             else:
                 self._error(FileNotFoundError("Not found"), HTTPStatus.NOT_FOUND)
         except KeyError as error:
             self._error(error, HTTPStatus.NOT_FOUND)
-        except (IndexError, json.JSONDecodeError, OSError, TypeError, ValueError) as error:
+        except (
+            IndexError,
+            json.JSONDecodeError,
+            OSError,
+            TypeError,
+            ValueError,
+            BadZipFile,
+            XMLSyntaxError,
+        ) as error:
             self._error(error, HTTPStatus.BAD_REQUEST)
 
     def _static(self, route: str) -> None:
@@ -352,12 +399,74 @@ class RequestHandler(BaseHTTPRequestHandler):
         if document.output is None or not document.output.is_file():
             raise FileNotFoundError("No repaired copy is ready")
         stem = Path(document.original_name).stem
-        filename = f"{stem}-fixed.docx"
+        suffix = document.output.suffix.lower()
+        filename = f"{stem}-fixed{suffix}"
         self._send_bytes(
             document.output.read_bytes(),
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.oasis.opendocument.text"
+            if suffix == ".odt"
+            else "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"},
         )
+
+    def _edit(self, payload: dict[str, object], *, save: bool) -> None:
+        token = str(payload.get("token", ""))
+        document = self.server.store.get(token)
+        operations = payload.get("operations", [])
+        destination = str(payload.get("target", "word"))
+        editor = PackageEditor(document.source)
+        before = editor.paragraphs()
+        editor.apply(operations)
+        report = editor.snapshot(destination)
+        fingerprint = hashlib.sha256(
+            document.source.read_bytes()
+            + json.dumps(
+                {"operations": operations, "target": destination},
+                sort_keys=True,
+                ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest()
+        changes = []
+        for old, new in zip(before, report["paragraphs"], strict=True):
+            if any(
+                old[key] != new[key]
+                for key in (
+                    "text",
+                    "level",
+                    "marker",
+                    "heading",
+                    "fonts",
+                    "languages",
+                    "group",
+                    "format",
+                    "template",
+                )
+            ):
+                changes.append({"id": old["id"], "before": old, "after": new})
+        result = {"report": report, "changes": changes, "previewHash": fingerprint}
+        if save:
+            if payload.get("previewHash") != fingerprint:
+                raise ValueError("Preview the current edits before saving")
+            output = document.source.with_name(secrets.token_hex(8) + document.source.suffix)
+            integrity = editor.save(output)
+            previous = document.output
+            document.output = output
+            document.repair_report = {
+                "input": document.original_name,
+                "operations": operations,
+                "changes": changes,
+                "compatibility": report["compatibility"],
+                "integrity": integrity,
+            }
+            if previous is not None:
+                previous.unlink(missing_ok=True)
+            result.update(
+                {
+                    "downloadUrl": f"/api/download/{quote(token)}",
+                    "reportUrl": f"/api/report/{quote(token)}",
+                }
+            )
+        self._send_json(result)
 
     def _download_report(self, token: str) -> None:
         document = self.server.store.get(token)

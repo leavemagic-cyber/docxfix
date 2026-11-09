@@ -74,6 +74,8 @@ def add_numbering_definition(document: DocumentObject, scheme: NumberingScheme) 
         r_pr = OxmlElement("w:rPr")
         language = OxmlElement("w:lang")
         language.set(qn("w:eastAsia"), "zh-TW")
+        if definition.number_format == "decimalFullWidth":
+            language.set(qn("w:val"), "zh-TW")
         r_pr.append(language)
         level.append(r_pr)
         abstract.append(level)
@@ -128,10 +130,25 @@ def remove_prefix_from_runs(paragraph: Paragraph, prefix: str) -> bool:
     for run in runs:
         if remaining == 0:
             break
-        text = run.text
-        consumed = min(remaining, len(text))
-        run.text = text[consumed:]
-        remaining -= consumed
+        # Run.text replaces the whole run, including drawings and field nodes.
+        # Trim only the text-bearing children that actually form the prefix.
+        for node in list(run._r):
+            if remaining == 0:
+                break
+            if node.tag == qn("w:t"):
+                value = node.text or ""
+                consumed = min(remaining, len(value))
+                node.text = value[consumed:]
+                if node.text:
+                    node.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+                else:
+                    run._r.remove(node)
+                remaining -= consumed
+            elif node.tag in {qn("w:tab"), qn("w:cr")} or (
+                node.tag == qn("w:br") and node.get(qn("w:type"), "textWrapping") == "textWrapping"
+            ):
+                run._r.remove(node)
+                remaining -= 1
     return remaining == 0
 
 

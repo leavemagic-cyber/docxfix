@@ -29,8 +29,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $releaseOptions = @()
+          if ($env:GITHUB_REF_NAME -match '(?i)(alpha|beta|rc|\d[ab]\d)') {
+            $releaseOptions += '--prerelease'
+          }
+          $notesFile = "docs/releases/$($env:GITHUB_REF_NAME).md"
+          if (Test-Path -LiteralPath $notesFile) {
+            $releaseOptions += @('--notes-file', $notesFile)
+          } else {
+            $releaseOptions += '--generate-notes'
+          }
           gh release create $env:GITHUB_REF_NAME `
             dist/DocxFix-windows-x64.exe `
             dist/SHA256SUMS.txt `
-            --generate-notes `
-            --title "DocxFix $env:GITHUB_REF_NAME"
+            --title "DocxFix $env:GITHUB_REF_NAME" `
+            @releaseOptions

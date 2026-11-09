@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "docxfix"
-version = "0.2.0"
-description = "Auditable repair for manually faked Word structure."
+version = "0.3.0a1"
+description = "Offline, selection-scoped numbering repair for DOCX and ODT."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
@@ -19,7 +19,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
 ]
-dependencies = ["python-docx==1.2.0"]
+dependencies = ["python-docx==1.2.0", "lxml>=4.9.2,<7"]
 
 [project.optional-dependencies]
 dev = [

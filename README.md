@@ -3,11 +3,11 @@
 [![CI](https://github.com/leavemagic-cyber/docxfix/actions/workflows/ci.yml/badge.svg)](https://github.com/leavemagic-cyber/docxfix/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-087f70.svg)](LICENSE)
 
-**Turn manual Word hacks into real structure. No Word expertise, no cloud.**
+**Change this paragraph's numbering. Keep control of the rest. Offline.**
 
 [繁體中文](README.zh-TW.md)
 
-![DocxFix local structure-repair interface](docs/assets/docxfix-ui.png)
+![DocxFix local paragraph editor](docs/assets/docxfix-editor-en.png)
 
 If you lined up headings with the spacebar, typed every number by hand, or gave
 up trying to separate cover and body page numbers, DocxFix repairs the hidden
@@ -20,11 +20,41 @@ choice, and every run can include a machine-readable repair report.
 
 > **Alpha:** use the repaired copy as a draft and review it before submission.
 
-## Three steps
+## Select, adjust, save
 
-1. Drop in a `.docx` file.
-2. Keep the detected settings or change them.
-3. Click **Fix and download a copy**.
+1. Drop in a `.docx` or `.odt` file.
+2. Select paragraphs using the text view or searchable outline.
+3. Change their level, marker and counter independently; preview and apply.
+4. Undo or redo as needed, then **Save an edited copy**.
+
+Change just one item from `一、` to level 4 with `a.`. Create custom automatic
+markers such as `Exhibit {n}:`, move a subtree, or keep the change local.
+**Join the same list** uses linked native counters and adopts the source list's
+level and marker. An independent list can instead start at a chosen item's next
+number. Heading/TOC role is separate from list depth. Fonts and paragraph language
+are preserved unless you explicitly choose replacements.
+
+The **TOC, pages & tables** link opens the existing automatic DOCX repair workflow
+described below, including thesis page numbers, table headers and rule packs.
+
+## Offline compatibility checks
+
+Choose Word, Google Docs, LibreOffice Writer or Taiwan's MODA ODF tool as the
+destination. The tool flags fonts to confirm, Chinese numbering, sections and
+protected fields/revisions. It checks downloaded files locally and never uploads
+them to Google. Native ODT editing avoids a forced ODT → DOCX → ODT conversion.
+
+The editor changes original XML parts directly and checks unchanged package members
+byte-for-byte, including media, styles, fonts and headers/footers. The text preview
+is not used to reconstruct the document and is not an exact page rendering.
+Fonts are not bundled or installed; unavailable destination fonts can still cause reflow.
+
+LibreOffice's full-width digits depend on paragraph language. Choosing Traditional
+Chinese in the optional font controls also changes proofing language, so this is
+never applied silently. Actual synthetic-file rendering checks cover LibreOffice
+26.2.5.2: Chinese/financial/stem numbering, letters, Roman numerals, full-width
+digits with Chinese language, and 9 → 10. Word, Google Docs and MODA have not each
+been runtime-verified; compatibility checks are not a guarantee of identical layout.
 
 Everything runs through `127.0.0.1` on your own computer. The document is not
 sent to a server, no AI model is downloaded, and the source file is never
@@ -33,7 +63,7 @@ overwritten.
 ## Windows: double-click and use it
 
 Download `DocxFix-windows-x64.exe` from the
-[latest release](https://github.com/leavemagic-cyber/docxfix/releases/latest),
+[new alpha release](https://github.com/leavemagic-cyber/docxfix/releases/tag/v0.3.0a1),
 then double-click it. Your browser opens the local interface. Use **Close** in
 the top-right corner when finished so nothing remains running in the background.
 
@@ -81,9 +111,9 @@ beautifier.
 
 ## Safety rules
 
-- Always writes a new `*-fixed.docx` copy.
+- Always writes a new `*-fixed.docx` or `*-fixed.odt` copy.
 - Does not rewrite wording.
-- Selects only high-confidence changes by default and shows the exact paragraphs
+- Automatic repair selects only high-confidence changes by default and shows exact paragraphs
   before applying them.
 - Preserves inserted or non-sequential statute labels such as `第1-1條`.
 - Never guesses that two similar tables should be merged.
@@ -92,7 +122,17 @@ beautifier.
 
 ## Current limits
 
-- `.docx` only. ODT is planned after the Word path is stable.
+- The paragraph editor supports `.docx` and `.odt`. Automatic TOC/page/table repair
+  and the existing CLI `scan`/`fix` remain DOCX-only.
+- Complex ODT items containing multiple paragraphs, tables, list headers or
+  compound ancestor numbering are kept intact and refuse list restructuring.
+  Font-only edits do not require splitting lists.
+- Digitally signed packages and selected paragraphs containing fields or tracked
+  changes are protected from editing. Unsupported source numbering requires an
+  explicit replacement. Arbitrary custom sequences are not disguised as native
+  automatic numbering; standard sequences with custom text and fixed symbols work.
+- Lost formatting cannot be reliably reconstructed from a converted copy without
+  the original. Check the saved copy in the destination document app.
 - Automatic page-number setup currently requires a single-section input and
   refuses odd/even footer layouts. Custom split pagination also refuses footer
   images or hyperlinks until their relationships can be copied safely.

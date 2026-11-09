@@ -2,6 +2,7 @@ param(
     [string]$Executable = "dist\DocxFix-windows-x64.exe",
     [Parameter(Mandatory = $true)]
     [string]$Fixture,
+    [string]$OdtFixture,
     [int]$Port = 8765
 )
 
@@ -107,7 +108,8 @@ try {
         throw "The packaged app does not contain the verified public-document preset"
     }
     $englishScheme = $schemes.schemes | Where-Object { $_.id -eq "en-legal" }
-    if ($englishScheme.preview -ne "I. → A. → 1. → a. → (1) → (a)") {
+    $expectedEnglishPreview = @("I.", "A.", "1.", "a.", "(1)", "(a)") -join (" " + [char]0x2192 + " ")
+    if ($englishScheme.preview -ne $expectedEnglishPreview) {
         throw "The packaged app does not contain the English legal preset"
     }
 
@@ -196,6 +198,59 @@ try {
     }
     if ((Get-Sha256 $fixturePath) -ne $fixtureHash) {
         throw "The packaged app changed the source fixture"
+    }
+
+    $editorHome = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/" -UseBasicParsing
+    if ($editorHome.Content -notmatch 'id="preview"') {
+        throw "The packaged app did not serve the paragraph editor"
+    }
+    foreach ($asset in @("editor.js", "editor.css")) {
+        $assetResponse = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/$asset" -UseBasicParsing
+        if ($assetResponse.StatusCode -ne 200) { throw "Editor asset missing: $asset" }
+    }
+    $opened = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/editor/open?filename=editor.docx&target=moda" -Method Post -ContentType "application/octet-stream" -InFile $fixturePath
+    $editRequest = @{
+        token = $opened.token
+        target = "moda"
+        operations = @(@{ ids = @("0"); level = 4; marker = @{ format = "lowerLetter"; template = "{n}." }; counter = "restart" })
+    }
+    $previewed = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/editor/preview" -Method Post -ContentType "application/json" -Body ($editRequest | ConvertTo-Json -Depth 10)
+    if ($previewed.report.paragraphs[0].level -ne 4 -or $previewed.report.paragraphs[0].marker -ne "a.") {
+        throw "The packaged paragraph editor failed independent level/marker editing"
+    }
+    $editRequest.previewHash = $previewed.previewHash
+    $editorSaved = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/editor/save" -Method Post -ContentType "application/json" -Body ($editRequest | ConvertTo-Json -Depth 10)
+    Invoke-WebRequest -Uri "http://127.0.0.1:$Port$($editorSaved.downloadUrl)" -OutFile $download -UseBasicParsing
+    $editedArchive = [IO.Compression.ZipFile]::OpenRead($download)
+    try {
+        if ($null -eq $editedArchive.GetEntry("word/numbering.xml")) {
+            throw "The packaged paragraph editor did not write native numbering"
+        }
+    } finally { $editedArchive.Dispose() }
+    if ((Get-Sha256 $fixturePath) -ne $fixtureHash) { throw "Editor changed the original fixture" }
+
+    if ($OdtFixture) {
+        $odtPath = (Resolve-Path -LiteralPath $OdtFixture).Path
+        $odtHash = Get-Sha256 $odtPath
+        $odtOpened = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/editor/open?filename=editor.odt&target=moda" -Method Post -ContentType "application/octet-stream" -InFile $odtPath
+        $editRequest.token = $odtOpened.token
+        $odtPreview = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/editor/preview" -Method Post -ContentType "application/json" -Body ($editRequest | ConvertTo-Json -Depth 10)
+        if ($odtPreview.report.paragraphs[0].marker -ne "a." -or $odtPreview.report.paragraphs[0].level -ne 4) {
+            throw "The packaged app failed native ODT editing"
+        }
+        $editRequest.previewHash = $odtPreview.previewHash
+        $odtSaved = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/editor/save" -Method Post -ContentType "application/json" -Body ($editRequest | ConvertTo-Json -Depth 10)
+        $odtDownload = Invoke-WebRequest -Uri "http://127.0.0.1:$Port$($odtSaved.downloadUrl)" -OutFile $download -PassThru -UseBasicParsing
+        if ($odtDownload.Headers['Content-Type'] -notlike 'application/vnd.oasis.opendocument.text*') {
+            throw "The packaged app served ODT with the wrong content type"
+        }
+        $odtArchive = [IO.Compression.ZipFile]::OpenRead($download)
+        try {
+            if ($null -eq $odtArchive.GetEntry("content.xml") -or $null -eq $odtArchive.GetEntry("mimetype")) {
+                throw "The packaged app did not save a native ODT package"
+            }
+        } finally { $odtArchive.Dispose() }
+        if ((Get-Sha256 $odtPath) -ne $odtHash) { throw "Editor changed the original ODT fixture" }
     }
 
     Invoke-WebRequest `
