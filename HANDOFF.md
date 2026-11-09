@@ -2,7 +2,7 @@
 
 Updated: 2026-11-09
 
-## Active implementation, 2026-11-09 (local, not released)
+## Current implementation, 2026-11-09 (alpha published)
 
 Owner: 「可以！開工」. Implementation is authorized for the agreed offline editor,
 including MODA ODF/LibreOffice and native ODT. Earlier "no implementation" notes
@@ -55,11 +55,20 @@ below describe the research stage and are superseded by this section.
   Build/smoke own processes exited; browser QA server and isolated browser closed.
   Git reports LF-to-CRLF normalization warnings; diff --check has no errors.
 
-Remaining before delivery: publish verified alpha
-to GitHub under prior owner publication authorization, read back release assets.
+Published v0.3.0a1 as a GitHub prerelease from b4708794585a3676caac787c558d7ea96fefda91:
+https://github.com/leavemagic-cyber/docxfix/releases/tag/v0.3.0a1
+CI42571740211 passed Windows/Linux and Python3.11/3.13 (all four jobs).
+Release42571844159 passed build/packaged smoke and uploaded two assets.
+Downloaded the public EXE and SHA256SUMS, matched both asset digest and checksum,
+then ran packaged DOCX/ODT + legacy smoke successfully. Public EXE:15,197,958 bytes,
+SHA256 2b670b4a99cffea4067f607523fb2d5a5b4f10331fbc3728fbe0243ca95b46e5.
+Moved that verified public binary into dist/ (replacing our local build) so the
+local deliverable matches the release; no redundant downloaded EXE retained.
+Release is public, not a draft, explicitly prerelease; bilingual notes read back.
 Reviewer-role self-review and the above actual artifact checks are complete.
 Complex ODT multi-paragraph items/list headers currently reject changes; no
-silent flattening. No new commit, GitHub release or social publication yet.
+silent flattening. No new social-platform posts this iteration; historical
+publication records below do not establish current platform state.
 
 ## Fidelity assessment and cross-editor proposal, 2026-11-09
 
