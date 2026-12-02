@@ -2,6 +2,18 @@
 
 Updated: 2026-11-09
 
+## Latest owner closeout, 2026-12-02
+
+Owner:「你先收尾，但是不要封存」;「Word、MODA 的個別實測<之後測」.
+Do not archive this thread or resume testing automatically. Tests must run on
+cloud compute when resumed (owner named Kaggle), not the local machine.
+Reuse accepted validation for the unchanged v0.3.0a1. No product code or release
+changed in this closeout. Google synthetic conversion exposed CJK->decimal list
+drift; this is a limited finding, not general compatibility acceptance.
+Exact release/receipt checks, deferred scope and resource inventory:
+[2026-12-02 closeout](docs/verification/CLOSEOUT_20261202.md).
+No new social posts and no push authorized/performed in this closeout.
+
 ## Current implementation, 2026-11-09 (alpha published)
 
 Owner: 「可以！開工」. Implementation is authorized for the agreed offline editor,
